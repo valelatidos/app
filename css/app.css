@@ -30,7 +30,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* login */
 .gate{min-height:100vh;display:grid;place-items:center;padding:24px}
 .gate .box{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:28px;display:flex;flex-direction:column;gap:16px;text-align:center}
-.gate img{height:64px;margin:0 auto}
+.gate img{height:72px;margin:0 auto}
 .gate h1{margin:0;font-size:20px;line-height:28px}
 .gate p{margin:0;color:var(--ink-2)}
 .gate .btn{height:44px;width:100%}
@@ -38,8 +38,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* estructura */
 .shell{display:flex;min-height:100vh}
 .side{width:220px;flex:none;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 12px;position:sticky;top:0;height:100vh}
-.brand{display:block;margin:0 4px 18px;width:fit-content}
-.brand img{display:block;height:44px}
+.brand{display:block;margin:4px 0 22px 10px;width:fit-content}
+.brand img{display:block;height:50px}
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav a{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:6px;color:var(--ink-2);text-decoration:none;font-weight:500}
 .nav a:hover{background:var(--surface-2);color:var(--ink)}
@@ -114,6 +114,10 @@ tr.g[data-open=false] .car{transform:rotate(-90deg)}
 .p small{display:block;font-size:12px;line-height:16px;color:var(--ink-2)}
 .ra{text-align:right}
 .ph-box{width:36px;height:36px;border-radius:6px;border:1px solid var(--border);overflow:hidden;flex:none;background:var(--surface-2);display:grid;place-items:center;color:var(--ink-3)}
+.ph-btn{padding:0;cursor:pointer}
+.ph-btn:hover{border-color:var(--accent)}
+.ph-btn.vacio{border-style:dashed;border-color:var(--border-strong)}
+.ph-btn.vacio:hover{color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent)}
 .ph-box img,.frame img{width:100%;height:100%;object-fit:cover;display:block}
 .stk{display:flex;align-items:center;gap:4px}
 .stk button{width:28px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;font:600 15px/1 var(--mono);color:var(--ink-2)}

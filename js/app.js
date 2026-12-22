@@ -21,9 +21,15 @@ const lvl = (q, p) => (q <= 0 ? "bad" : q <= 2 || q < (p.minimo ?? 0) ? "warn" :
 const LBL = { ok: "", warn: "Bajo", bad: "Agotado" };
 const posStyle = (im) => { const x = im?.x ?? 50, y = im?.y ?? 50, z = im?.z ?? 1; return `object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%`; };
 const okImg = (s) => typeof s === "string" && s.startsWith("data:image/");
-const thumb = (p) => okImg(p.imagen?.thumb)
-  ? `<div class="ph-box"><img src="${p.imagen.thumb}" alt="" loading="lazy" style="${posStyle(p.imagen)}"></div>`
-  : `<div class="ph-box"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 7"/></svg></div>`;
+// Miniatura del producto. Con btn=true es un botón: sin foto abre directo el selector de archivo.
+const thumb = (p, btn = false) => {
+  const has = okImg(p.imagen?.thumb);
+  const inner = has
+    ? `<img src="${p.imagen.thumb}" alt="" loading="lazy" style="${posStyle(p.imagen)}">`
+    : `<svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 7"/></svg>`;
+  if (!btn) return `<div class="ph-box">${inner}</div>`;
+  return `<button class="ph-box ph-btn${has ? "" : " vacio"}" data-ph="${p.id}" title="${has ? "Cambiar foto" : "Agregar foto"}" aria-label="${has ? "Cambiar la foto de" : "Agregar foto a"} ${esc(p.nombre)}">${inner}</button>`;
+};
 
 /* ---------- estado ---------- */
 let productos = [];
@@ -88,7 +94,7 @@ function draw() {
     if (!open) continue;
     for (const v of vs) {
       const k = p.id + "|" + v.id, l = lvl(v.stock, p);
-      html += `<tr class="v" id="r-${esc(k)}"><td><div class="p">${thumb(p)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(v.nombre)}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
+      html += `<tr class="v" id="r-${esc(k)}"><td><div class="p">${thumb(p, true)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(v.nombre)}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
       <td class="hc">${esc(p.categoria || "—")}</td><td class="ra num hc">${money(p.precio)}</td>
       <td><div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(v.nombre)}">−</button><input type="number" min="0" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(v.nombre)}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(v.nombre)}">+</button><span class="lv">${LBL[l]}</span></div></td>
       <td><div class="swl"><button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(v.nombre)} en la web"></button><span class="wt">${v.web ? "Visible" : "Oculto"}</span></div></td></tr>`;
@@ -149,7 +155,13 @@ $("rows").addEventListener("click", (e) => {
   const g = e.target.closest("[data-g]");
   if (g) { const id = g.dataset.g; S.closed.has(id) ? S.closed.delete(id) : S.closed.add(id); draw(); document.querySelector(`[data-g="${CSS.escape(id)}"]`)?.focus(); return; }
   const ed = e.target.closest("[data-e]");
-  if (ed) openEditor(productos.find((p) => p.id === ed.dataset.e));
+  if (ed) return openEditor(productos.find((p) => p.id === ed.dataset.e));
+  const ph = e.target.closest("[data-ph]");
+  if (ph) {
+    const p = productos.find((x) => x.id === ph.dataset.ph);
+    openEditor(p);
+    if (!okImg(p?.imagen?.thumb)) $("fileIn").click(); // sin foto: abre directo para elegir una
+  }
 });
 $("rows").addEventListener("change", (e) => {
   const i = e.target.closest("input[data-k]");
