@@ -304,12 +304,46 @@ function openEditor(p) {
   $("pTitle").textContent = nuevo ? "Nuevo producto" : "Editar producto";
   $("fNombre").value = p?.nombre || ""; $("fCat").value = p?.categoria || (S.cat !== "Todas" ? S.cat : "");
   $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
-  verGan();
+  ed.auto = nuevo ? { fMin: "3" } : {}; $("fAuto").hidden = true;
   $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
-  drawVars(); drawFrame();
+  if (nuevo) autoCompletar();
+  verGan(); drawVars(); drawFrame();
   $("dov").classList.add("open"); $("fNombre").focus();
 }
+// Producto nuevo: al elegir la categoría se copian precio, costo, mínimo y proveedor
+// del último producto de esa categoría, y se arma el código siguiente (IND-001 → IND-002).
+// Solo completa campos vacíos o que había completado la app; lo que escribas a mano no se pisa.
+function autoCompletar() {
+  if (!ed?.nuevo) return;
+  const cat = $("fCat").value.trim().toLowerCase(), A = ed.auto || (ed.auto = {});
+  const de = cat ? productos.filter((p) => (p.categoria || "").trim().toLowerCase() === cat) : [];
+  const ts = (p) => p.actualizado?.seconds ?? p.actualizado?.toMillis?.() ?? 0;
+  const base = de.slice().sort((a, b) => ts(b) - ts(a))[0];
+  // Código siguiente: mismo prefijo que los códigos de la categoría, número más alto + 1.
+  let cod = "";
+  const cods = de.map((p) => String(p.codigo || "").trim().toUpperCase().match(/^(.*?)(\d+)$/)).filter(Boolean);
+  if (cods.length) {
+    const pref = (String(base?.codigo || "").trim().toUpperCase().match(/^(.*?)(\d+)$/) || cods[cods.length - 1])[1];
+    const mismos = productos.map((p) => String(p.codigo || "").trim().toUpperCase().match(/^(.*?)(\d+)$/)).filter((m) => m && m[1] === pref);
+    const n = Math.max(...mismos.map((m) => +m[2])) + 1, ancho = Math.max(...mismos.map((m) => m[2].length));
+    cod = pref + String(n).padStart(ancho, "0");
+  }
+  const val = {
+    fPrecio: base?.precio ?? "", fCosto: base?.costo || "", fMin: base ? (base.minimo ?? 3) : 3,
+    fProv: base?.mayor?.proveedor || "", fCod: cod
+  };
+  let algo = false;
+  for (const [id, v] of Object.entries(val)) {
+    const el = $(id), actual = el.value.trim();
+    if (actual === "" || actual === String(A[id] ?? "")) { if (v !== "" || A[id] !== undefined) { el.value = v; A[id] = v === "" ? undefined : String(v); if (v !== "" && id !== "fMin") algo = true; } }
+  }
+  $("fAuto").hidden = !algo;
+  if (algo) $("fAuto").textContent = `Completé precio, costo y código según ${base.nombre ? "“" + base.nombre + "”" : "la categoría"}. Podés cambiarlos.`;
+  verGan(); drawVars();
+}
+$("fCat").addEventListener("change", autoCompletar);
+$("fCat").addEventListener("input", () => { clearTimeout(ed?.tAuto); if (ed) ed.tAuto = setTimeout(autoCompletar, 400); });
 function verGan() {
   const x = gan({ precio: $("fPrecio").value, costo: $("fCosto").value }), el = $("fGan");
   el.className = "gan-ed" + (x ? (x.g < 0 ? " neg" : " pos") : "");

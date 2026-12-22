@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
 
@@ -140,7 +140,7 @@
       </div>
 
       <div class="fld"><label for="fNombre">Nombre del producto</label><input class="in" id="fNombre" required placeholder="Ej.: Neceser impermeable"></div>
-      <div class="fld"><label for="fCat">Categoría</label><input class="in" id="fCat" list="catList" placeholder="Ej.: Neceseres"><datalist id="catList"></datalist></div>
+      <div class="fld"><label for="fCat">Categoría</label><input class="in" id="fCat" list="catList" placeholder="Ej.: Neceseres" autocomplete="off"><datalist id="catList"></datalist><span class="note auto-n" id="fAuto" hidden></span></div>
       <div class="g2">
         <div class="fld"><label for="fPrecio">Precio de venta ($)</label><input class="in num" id="fPrecio" type="number" min="0" step="1" inputmode="numeric"></div>
         <div class="fld"><label for="fCosto">Costo ($), no se ve en la web</label><input class="in num" id="fCosto" type="number" min="0" step="1" inputmode="numeric" placeholder="Opcional"></div>
@@ -189,6 +189,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>
