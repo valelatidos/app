@@ -8,7 +8,7 @@ const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
 const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
+export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
   let ventas = [], error = "", ruta = "resumen", carga = false;
   const V = () => ({ items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
@@ -245,7 +245,7 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
       const h = cab("Variantes agotadas o por debajo del mínimo. Tildá lo que quieras pedir y copiá el pedido.");
       if (!L.length) return h + vacio("Está todo con stock. No hay nada para reponer.");
       return h + `<section class="kpis tres">${kpi("Agotadas", L.filter((f) => f.v.stock <= 0).length, "Variantes sin stock", "bad")}${kpi("Para pedir", suma(sel, (f) => f.cant), plural(sel.length, "variante"))}${kpi("Costo estimado", money(costo), sin ? "Faltan costos por cargar" : "Según los costos cargados")}</section>
-      <div class="tw"><table aria-label="Reposición"><thead><tr><th>Producto</th><th>Stock</th><th class="hc">Mínimo</th><th class="hc">Vendidas en 30 días</th><th>Pedir</th></tr></thead><tbody>${L.map((f) => `<tr class="v"><td><label class="p"><input type="checkbox" id="rs-${esc(f.k)}" data-a="rsel" data-v="${esc(f.k)}" ${f.sel ? "checked" : ""}>${thumb(f.p)}<span class="it"><b>${esc(f.p.nombre)}</b><small>${esc(f.v.nombre)}</small></span></label></td><td><b class="num" style="color:var(--${f.v.stock <= 0 ? "bad" : "warn"})">${f.v.stock <= 0 ? "Agotado" : f.v.stock}</b></td><td class="hc num">${f.p.minimo ?? 0}</td><td class="hc num">${f.v30}</td><td><div class="stk"><button data-a="rmenos" data-v="${esc(f.k)}" aria-label="Pedir uno menos">−</button><span class="num cant">${f.cant}</span><button data-a="rmas" data-v="${esc(f.k)}" aria-label="Pedir uno más">+</button></div></td></tr>`).join("")}</tbody></table></div>
+      <div class="tw"><table aria-label="Reposición"><thead><tr><th>Producto</th><th>Stock</th><th class="hc">Mínimo</th><th class="hc">Vendidas en 30 días</th><th>Pedir</th></tr></thead><tbody>${L.map((f) => `<tr class="v"><td><label class="p"><input type="checkbox" id="rs-${esc(f.k)}" data-a="rsel" data-v="${esc(f.k)}" ${f.sel ? "checked" : ""}>${thumb(f.p)}<span class="it"><b>${esc(f.p.nombre)}</b><small>${esc(f.v.nombre)}${f.p.mayor?.codigo ? ` · Cód. ${esc(f.p.mayor.codigo)}` : ""}</small>${linkMay(f.p) ? `<a class="may" href="${esc(linkMay(f.p))}" target="_blank" rel="noopener noreferrer">Comprar por mayor${f.p.mayor?.proveedor ? " en " + esc(f.p.mayor.proveedor) : ""} ↗</a>` : ""}</span></label></td><td><b class="num" style="color:var(--${f.v.stock <= 0 ? "bad" : "warn"})">${f.v.stock <= 0 ? "Agotado" : f.v.stock}</b></td><td class="hc num">${f.p.minimo ?? 0}</td><td class="hc num">${f.v30}</td><td><div class="stk"><button data-a="rmenos" data-v="${esc(f.k)}" aria-label="Pedir uno menos">−</button><span class="num cant">${f.cant}</span><button data-a="rmas" data-v="${esc(f.k)}" aria-label="Pedir uno más">+</button></div></td></tr>`).join("")}</tbody></table></div>
       <div><button class="btn pri" data-a="rcopiar" ${sel.length ? "" : "disabled"}>Copiar pedido para WhatsApp</button></div>`;
     },
 
@@ -522,7 +522,7 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
     rmas(k) { const f = filasRepo().find((x) => x.k === k); repo.set(k, { sel: true, cant: f.cant + 1 }); pintar(); },
     rmenos(k) { const f = filasRepo().find((x) => x.k === k); repo.set(k, { sel: f.sel, cant: Math.max(1, f.cant - 1) }); pintar(); },
     async rcopiar() {
-      const m = new Map(), S = filasRepo().filter((f) => f.sel); for (const f of S) { if (!m.has(f.p.id)) m.set(f.p.id, [f.p.nombre]); m.get(f.p.id).push(`  ${f.v.nombre}: ${f.cant}`); }
+      const m = new Map(), S = filasRepo().filter((f) => f.sel); for (const f of S) { if (!m.has(f.p.id)) m.set(f.p.id, [f.p.nombre + (f.p.mayor?.codigo ? ` (Cód. ${f.p.mayor.codigo})` : "") + (f.p.mayor?.proveedor ? ` · ${f.p.mayor.proveedor}` : "")]); m.get(f.p.id).push(`  ${f.v.nombre}: ${f.cant}`); }
       const txt = `PEDIDO · VALE LATIDOS\n${new Date().toLocaleDateString("es-AR")}\n\n${[...m.values()].map((l) => l.join("\n")).join("\n\n")}\n\nTotal: ${plural(suma(S, (f) => f.cant), "unidad", "unidades")}`;
       try { await navigator.clipboard.writeText(txt); toast("Pedido copiado. Pegalo en WhatsApp."); } catch (e) { toast("El navegador no dejó copiar"); }
     }

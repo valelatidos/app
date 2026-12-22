@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=8">
+<link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
 
@@ -91,7 +91,7 @@
 
       <div class="tw">
         <table aria-label="Inventario">
-          <thead><tr><th style="width:38%">Producto</th><th class="hc">Categoría</th><th class="ra hc">Precio</th><th>Stock</th><th>Web</th></tr></thead>
+          <thead><tr><th style="width:36%">Producto</th><th class="ra hc">Precio</th><th class="ra hc">Ganancia</th><th>Stock</th><th>Web</th><th><span class="sr">Acciones</span></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
         <div class="cards" id="cards"></div>
@@ -145,9 +145,22 @@
         <div class="fld"><label for="fPrecio">Precio de venta ($)</label><input class="in num" id="fPrecio" type="number" min="0" step="1" inputmode="numeric"></div>
         <div class="fld"><label for="fCosto">Costo ($), no se ve en la web</label><input class="in num" id="fCosto" type="number" min="0" step="1" inputmode="numeric" placeholder="Opcional"></div>
       </div>
+      <p class="gan-ed" id="fGan" aria-live="polite"></p>
       <div class="g2">
         <div class="fld"><label for="fMin">Stock mínimo por variante</label><input class="in num" id="fMin" type="number" min="0" step="1" value="3" inputmode="numeric"></div>
         <div class="fld"><label for="fCod">Código base (SKU)</label><input class="in num" id="fCod" placeholder="Ej.: NEC-021"></div>
+      </div>
+
+      <div class="may-box">
+        <span class="lbl">Compra por mayor <span class="muted" style="font-weight:400">· no se ve en la web</span></span>
+        <div class="g2">
+          <div class="fld"><label for="fProv">Proveedor</label><input class="in" id="fProv" list="provList" placeholder="Ej.: Coa Coa" autocomplete="off"><datalist id="provList"></datalist></div>
+          <div class="fld"><label for="fCodMay">Código del proveedor</label><input class="in num" id="fCodMay" placeholder="Ej.: 4521" autocomplete="off"></div>
+        </div>
+        <div class="fld"><label for="fLinkMay">Link del producto por mayor</label>
+          <div class="may-l"><input class="in" id="fLinkMay" type="url" inputmode="url" placeholder="Pegá el link de la página del producto" autocomplete="off"><a class="btn" id="fLinkPrueba" target="_blank" rel="noopener noreferrer" hidden>Probar</a></div>
+          <span class="note">Abrí el producto en la página del mayorista, copiá el link de arriba y pegalo acá.</span>
+        </div>
       </div>
 
       <div class="fld">
@@ -176,6 +189,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=9"></script>
+<script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

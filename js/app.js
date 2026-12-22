@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=8";
+import { crearGestion } from "./gestion.js?v=9";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+const gestion = crearGestion({ linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -83,7 +83,13 @@ function drawCats() {
     return `<button class="chip" aria-pressed="${S.cat === c}" data-c="${esc(c)}">${esc(c)}<span class="c">${n}</span></button>`;
   }).join("");
   $("catList").innerHTML = cats().map((c) => `<option value="${esc(c)}">`).join("");
+  $("provList").innerHTML = [...new Set(productos.map((p) => (p.mayor?.proveedor || "").trim()).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}">`).join("");
 }
+
+// Link de compra por mayor: solo http/https.
+function linkMay(p) { const u = String(p?.mayor?.link || "").trim(); try { const x = new URL(/^https?:\/\//i.test(u) ? u : "https://" + u); return /^https?:$/.test(x.protocol) && x.hostname.includes(".") ? x.href : ""; } catch { return ""; } };
+const fixLink = (u) => { u = String(u || "").trim(); if (!u) return ""; return /^https?:\/\//i.test(u) ? u : "https://" + u; };
+const btnMay = (p, cls = "may") => { const u = linkMay(p); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Abrir en ${esc(p.mayor?.proveedor || "el proveedor")}">Por mayor ↗</a>` : ""; };
 
 // Plurales y nombre de variante única ("Único" se muestra como "Modelo único").
 const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
@@ -92,36 +98,47 @@ const vNom = (n) => (esUnica(n) ? "Modelo único" : n);
 const stepper = (p, v, k) => { const l = lvl(v.stock, p); return `<div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(vNom(v.nombre))}">−</button><input type="number" min="0" inputmode="numeric" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(vNom(v.nombre))}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(vNom(v.nombre))}">+</button><span class="lv">${LBL[l]}</span></div>`; };
 const webSw = (v, k) => `<button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(vNom(v.nombre))} en la web"></button>`;
 
+// Ganancia por unidad: precio menos costo, y el porcentaje sobre el costo.
+const gan = (p) => { const c = +p.costo || 0, pr = +p.precio || 0; return c ? { g: pr - c, pct: Math.round(((pr - c) / c) * 100) } : null; };
+const ganTxt = (p) => { const x = gan(p); return x ? `<span class="num"${x.g < 0 ? ' style="color:var(--bad)"' : ""}>${money(x.g)}</span><small class="gp${x.g < 0 ? " neg" : ""}">${x.pct > 0 ? "+" : ""}${x.pct}%</small>` : '<span class="muted" style="font-size:12px">Sin costo</span>'; };
+const ganCorto = (p) => { const x = gan(p); return x ? ` · <span class="gp${x.g < 0 ? " neg" : ""}">${x.pct > 0 ? "+" : ""}${x.pct}%</span>` : ""; };
+const catDe = (p) => (p.categoria || "").trim() || "Sin categoría";
+
 function draw() {
   let html = "", cards = "", shown = 0, vars = 0;
+  // Agrupar por categoría (en orden alfabético); dentro, los productos en su orden.
+  const grupos = new Map();
   for (const p of productos) {
-    if (S.cat !== "Todas" && (p.categoria || "Sin categoría") !== S.cat) continue;
+    if (S.cat !== "Todas" && catDe(p) !== S.cat) continue;
     const vs = (p.variantes || []).filter((v) => S.est === "all" || lvl(v.stock, p) === S.est);
     if (!vs.length && S.est !== "all") continue;
     shown++; vars += vs.length;
-    const open = !S.closed.has(p.id);
-    const tot = (p.variantes || []).reduce((a, v) => a + (+v.stock || 0), 0);
-    const nv = (p.variantes || []).length;
-    html += `<tr class="g" data-open="${open}"><td><button class="gt" data-g="${p.id}" aria-expanded="${open}"><span class="car">▾</span>${esc(p.nombre)} <span class="muted" style="font-weight:500">· ${nv} variante${nv === 1 ? "" : "s"}</span></button></td><td class="hc"></td><td class="hc"></td><td><span class="num muted">${tot} u.</span></td><td><button class="edit" data-e="${p.id}">Editar</button></td></tr>`;
-    // Tarjeta para celular: foto, nombre y precio arriba; debajo el stock de cada variante.
-    const unica = (p.variantes || []).length === 1 && esUnica(p.variantes[0].nombre);
-    cards += `<article class="pc"><div class="pc-h">${thumb(p, true)}<div class="pc-t"><b>${esc(p.nombre)}</b><small>${esc(p.categoria || "Sin categoría")} · <span class="num">${money(p.precio)}</span></small></div><button class="edit" data-e="${p.id}">Editar</button></div>`;
-    if (unica) {
-      const v = p.variantes[0], k = p.id + "|" + v.id;
-      if (vs.length) cards += `<div class="pc-v solo" data-row="${esc(k)}"><div class="vn"><span class="lbl">Stock</span><small class="num">${esc(v.sku || "")}</small></div>${stepper(p, v, k)}<label class="pc-w"><span class="lbl">Web</span>${webSw(v, k)}</label></div>`;
-    } else if (open) {
-      for (const v of vs) { const k = p.id + "|" + v.id; cards += `<div class="pc-v" data-row="${esc(k)}"><div class="vn"><b>${esc(vNom(v.nombre))}</b><small class="num">${esc(v.sku || "")}</small></div>${stepper(p, v, k)}<label class="pc-w"><span class="lbl">Web</span>${webSw(v, k)}</label></div>`; }
-    } else {
-      cards += `<button class="pc-mas" data-g="${p.id}">Ver ${pl(nv, "variante", "variantes")} · ${tot} u.</button>`;
-    }
-    cards += `</article>`;
+    if (!grupos.has(catDe(p))) grupos.set(catDe(p), []);
+    grupos.get(catDe(p)).push([p, vs]);
+  }
+  const orden = [...grupos.keys()].sort((a, b) => (a === "Sin categoría") - (b === "Sin categoría") || a.localeCompare(b, "es"));
+  for (const c of orden) {
+    const L = grupos.get(c), key = "c:" + c, open = !S.closed.has(key);
+    const unid = L.reduce((a, [p]) => a + (p.variantes || []).reduce((x, v) => x + (+v.stock || 0), 0), 0);
+    const cab = `<span class="car">▾</span><span class="gn">${esc(c)}</span><span class="muted gc">${pl(L.length, "producto", "productos")} · ${unid} u.</span>`;
+    html += `<tr class="g" data-open="${open}"><td colspan="6"><button class="gt" data-g="${esc(key)}" aria-expanded="${open}">${cab}</button></td></tr>`;
+    cards += `<button class="pc-cat" data-g="${esc(key)}" data-open="${open}" aria-expanded="${open}">${cab}</button>`;
     if (!open) continue;
-    for (const v of vs) {
-      const k = p.id + "|" + v.id, l = lvl(v.stock, p);
-      html += `<tr class="v" id="r-${esc(k)}" data-row="${esc(k)}"><td><div class="p">${thumb(p, true)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(vNom(v.nombre))}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
-      <td class="hc">${esc(p.categoria || "—")}</td><td class="ra num hc">${money(p.precio)}</td>
-      <td><div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(v.nombre)}">−</button><input type="number" min="0" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(v.nombre)}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(v.nombre)}">+</button><span class="lv">${LBL[l]}</span></div></td>
-      <td><div class="swl"><button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(v.nombre)} en la web"></button><span class="wt">${v.web ? "Visible" : "Oculto"}</span></div></td></tr>`;
+    for (const [p, vs] of L) {
+      const unica = (p.variantes || []).length === 1 && esUnica(p.variantes[0].nombre);
+      // Celular: tarjeta con foto y nombre; debajo el stock de cada variante.
+      cards += `<article class="pc"><div class="pc-h">${thumb(p, true)}<div class="pc-t"><b>${esc(p.nombre)}</b><small><span class="num">${money(p.precio)}</span>${ganCorto(p)}</small>${btnMay(p)}</div><button class="edit" data-e="${p.id}">Editar</button></div>`;
+      for (const v of vs) {
+        const k = p.id + "|" + v.id;
+        cards += `<div class="pc-v${unica ? " solo" : ""}" data-row="${esc(k)}"><div class="vn">${unica ? '<span class="lbl">Stock</span>' : `<b>${esc(vNom(v.nombre))}</b>`}<small class="num">${esc(v.sku || "")}</small></div>${stepper(p, v, k)}<label class="pc-w"><span class="lbl">Web</span>${webSw(v, k)}</label></div>`;
+        // Compu: una fila blanca por variante con foto, nombre, precio, ganancia, stock y web.
+        html += `<tr class="v" id="r-${esc(k)}" data-row="${esc(k)}"><td><div class="p">${thumb(p, true)}<div><b>${esc(p.nombre)}</b><small class="num" style="font-weight:400">${unica ? "" : esc(vNom(v.nombre)) + " · "}${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
+        <td class="ra num hc">${money(p.precio)}</td><td class="ra hc gcell">${ganTxt(p)}</td>
+        <td>${stepper(p, v, k)}</td>
+        <td><div class="swl">${webSw(v, k)}<span class="wt">${v.web ? "Visible" : "Oculto"}</span></div></td>
+        <td><div class="acc">${btnMay(p)}<button class="edit" data-e="${p.id}">Editar</button></div></td></tr>`;
+      }
+      cards += `</article>`;
     }
   }
   $("rows").innerHTML = html;
@@ -200,7 +217,7 @@ enLista("keydown", (e) => { const i = e.target.closest("input[data-k]"); if (i &
 
 $("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; drawCats(); draw(); });
 $("est").addEventListener("change", (e) => { S.est = e.target.value; draw(); });
-$("expAll").addEventListener("click", () => { if (S.closed.size) S.closed.clear(); else productos.forEach((p) => S.closed.add(p.id)); draw(); });
+$("expAll").addEventListener("click", () => { if (S.closed.size) S.closed.clear(); else productos.forEach((p) => S.closed.add("c:" + catDe(p))); draw(); });
 
 /* ---------- subir a la web ---------- */
 // Copia a la colección pública "catalogo" solo lo que la web necesita
@@ -250,7 +267,7 @@ function kClose() { $("kov").classList.remove("open"); $("openK").focus(); }
 function kGo(x) {
   if (!x) return;
   $("kov").classList.remove("open"); gestion.irInventario();
-  S.cat = "Todas"; S.est = "all"; S.closed.delete(x.p.id); $("est").value = "all"; drawCats(); draw();
+  S.cat = "Todas"; S.est = "all"; S.closed.delete("c:" + catDe(x.p)); $("est").value = "all"; drawCats(); draw();
   const r = filaVisible(x.k);
   if (r) { r.scrollIntoView({ block: "center" }); r.classList.remove("fl"); void r.offsetWidth; r.classList.add("fl"); r.querySelector("input")?.focus(); }
 }
@@ -287,10 +304,20 @@ function openEditor(p) {
   $("pTitle").textContent = nuevo ? "Nuevo producto" : "Editar producto";
   $("fNombre").value = p?.nombre || ""; $("fCat").value = p?.categoria || (S.cat !== "Todas" ? S.cat : "");
   $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
+  verGan();
+  $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
   drawVars(); drawFrame();
   $("dov").classList.add("open"); $("fNombre").focus();
 }
+function verGan() {
+  const x = gan({ precio: $("fPrecio").value, costo: $("fCosto").value }), el = $("fGan");
+  el.className = "gan-ed" + (x ? (x.g < 0 ? " neg" : " pos") : "");
+  el.innerHTML = x ? `Ganancia por unidad: <b class="num">${money(x.g)}</b> · <b>${x.pct}%</b> sobre el costo` : "Cargá el precio y el costo para ver la ganancia.";
+}
+$("fPrecio").addEventListener("input", verGan); $("fCosto").addEventListener("input", verGan);
+function probarLink() { const u = linkMay({ mayor: { link: $("fLinkMay").value } }); $("fLinkPrueba").hidden = !u; if (u) $("fLinkPrueba").href = u; }
+$("fLinkMay").addEventListener("input", probarLink);
 function closeEditor() { ed = null; $("dov").classList.remove("open"); }
 $("pClose").onclick = $("pCancel").onclick = closeEditor;
 $("dov").addEventListener("click", (e) => { if (e.target.id === "dov") closeEditor(); });
@@ -412,6 +439,8 @@ $("pForm").addEventListener("submit", async (e) => {
   const nombre = $("fNombre").value.trim();
   if (!nombre) { $("pErr").textContent = "Poné un nombre al producto."; return $("fNombre").focus(); }
   if (ed.variantes.some((v) => !String(v.nombre).trim())) { $("pErr").textContent = "Cada variante necesita un nombre (por ejemplo \"Modelo único\" o \"Rayas azul\")."; return; }
+  const lm = fixLink($("fLinkMay").value);
+  if (lm && !linkMay({ mayor: { link: lm } })) { $("pErr").textContent = "El link por mayor no parece válido. Copialo entero desde el navegador."; return $("fLinkMay").focus(); }
   $("pSave").disabled = true; $("pSave").textContent = "Guardando…"; $("pErr").textContent = "";
   try {
     const pos = { x: ed.img?.x ?? 50, y: ed.img?.y ?? 50, z: ed.img?.z ?? 1 };
@@ -426,6 +455,7 @@ $("pForm").addEventListener("submit", async (e) => {
     const data = {
       nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0), costo: Math.max(0, +$("fCosto").value || 0),
       minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen,
+      mayor: { proveedor: $("fProv").value.trim(), codigo: $("fCodMay").value.trim(), link: lm },
       variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
       pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
     };
