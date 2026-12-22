@@ -5,14 +5,14 @@ import { collection, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc,
 const $ = (id) => document.getElementById(id);
 const MEDIOS = ["Efectivo", "Transferencia", "Mercado Pago", "Pendiente"];
 const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
-const TITULOS = { venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
+const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg }) {
-  let ventas = [], error = "", ruta = "inventario", carga = false;
+export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, subirWeb, getUltimaSubida }) {
+  let ventas = [], error = "", ruta = "resumen", carga = false;
   const V = () => ({ items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
-  const F = { ventas: "mes", costos: "mes", cliente: "" };
+  const F = { resumen: "30", ventas: "mes", costos: "mes", cliente: "" };
   const repo = new Map();
   let detalle = null; // qué muestra el panel de la derecha
 
@@ -68,8 +68,120 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
   const celda = (p, nombre, sub) => `<div class="p">${p ? thumb(p) : '<div class="ph-box"></div>'}<div><b>${esc(nombre)}</b><small>${sub}</small></div></div>`;
   const marca = (v) => !cobrada(v) ? '<span class="tag t-warn">Falta cobrar</span>' : v.comprobante ? '<span class="tag t-ok">Comprobante cargado</span>' : v.recibo ? '<span class="tag t-ok">Recibo hecho</span>' : '<span class="tag t-warn">Falta comprobante</span>';
 
+  /* ---------- gráficos del resumen ---------- */
+  // Un solo color para todos (miden cantidad, no identidad). Cada barra es un botón: al tocarla se abre el detalle abajo.
+  const SEL = { tiempo: null, prods: null, cats: null, pagos: null, queda: null, estado: null };
+  const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  // Cada producto vendido, con el descuento de la venta repartido, para que los gráficos sumen lo mismo que las ventas
+  function renglones(v) {
+    const sub = v.subtotal || suma(v.items, (i) => i.precio * i.cantidad) || 1;
+    return v.items.map((i) => ({ v, i, monto: (i.precio * i.cantidad * v.total) / sub, costo: (+i.costo || +prod(i.pid)?.costo || 0) * i.cantidad }));
+  }
+  function tramos() {
+    const h = new Date(), n = +F.resumen, T = [];
+    for (let j = n - 1; j >= 0; j--) {
+      const a = n === 12 ? new Date(h.getFullYear(), h.getMonth() - j, 1) : new Date(h.getFullYear(), h.getMonth(), h.getDate() - j);
+      const b = n === 12 ? new Date(h.getFullYear(), h.getMonth() - j + 1, 1) : new Date(h.getFullYear(), h.getMonth(), h.getDate() - j + 1);
+      const l = ventas.filter((v) => v.fecha >= a.getTime() && v.fecha < b.getTime());
+      T.push({ k: a.getTime(), desde: a.getTime(), l, n: suma(l, (v) => v.total), t: n === 12 ? MES[a.getMonth()] : n === 7 ? `${DIAS[a.getDay()]} ${a.getDate()}` : j % 5 === 0 ? `${a.getDate()}/${a.getMonth() + 1}` : "",
+        largo: a.toLocaleDateString("es-AR", n === 12 ? { month: "long", year: "numeric" } : { weekday: "long", day: "numeric", month: "long" }) });
+    }
+    return T;
+  }
+  const corto = (n) => (n >= 1e6 ? `$${(n / 1e6).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M` : n >= 1000 ? `$${(n / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} mil` : "$" + Math.round(n));
+  function tope(n) { const p = 10 ** Math.floor(Math.log10(n)); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((x) => x * p).find((x) => x >= n); }
+  function columnas(T) {
+    const max = tope(Math.max(...T.map((t) => t.n), 1)), sel = T.some((t) => t.k === SEL.tiempo);
+    return `<div class="cols"><div class="eje" aria-hidden="true"><span>${corto(max)}</span><span>${corto(max / 2)}</span><span>$0</span></div>
+      <div class="plot n${T.length}${sel ? " consel" : ""}" style="grid-template-columns:repeat(${T.length},minmax(0,1fr))">${T.map((t, j) => `<button id="g-tiempo-${j}" class="col${j < 3 ? " izq" : j > T.length - 4 ? " der" : ""}" data-a="barra" data-v="tiempo|${t.k}" aria-pressed="${t.k === SEL.tiempo}" aria-label="${esc(t.largo)}: ${money(t.n)}" data-tip="${esc(t.largo)} · ${money(t.n)}"><i style="height:${t.n ? Math.max(1.5, (t.n / max) * 100) : 0}%"></i></button>`).join("")}</div>
+      <div class="etq" style="grid-template-columns:repeat(${T.length},minmax(0,1fr))" aria-hidden="true">${T.map((t) => `<span>${t.t}</span>`).join("")}</div></div>`;
+  }
+  function barras(g, l, fmt, nota = "") {
+    const max = Math.max(...l.map((x) => x.n), 1), sel = l.some((x) => x.k === SEL[g]);
+    return `<div class="hb${sel ? " consel" : ""}">${l.map((x, j) => `<button id="g-${g}-${j}" class="fila" data-a="barra" data-v="${g}|${esc(x.k)}" aria-pressed="${x.k === SEL[g]}"><span>${esc(x.t)}</span><b class="num"${x.n < 0 ? ' style="color:var(--bad)"' : ""}>${fmt(x.n)}</b><i><em style="width:${x.n > 0 ? Math.max(1, (x.n / max) * 100) : 0}%${x.color ? `;background:var(--${x.color})` : ""}"></em></i></button>`).join("")}</div>${nota ? `<p class="note">${nota}</p>` : ""}`;
+  }
+  function graf(g, tit, exp, cuerpo, det, cl = "") {
+    const d = SEL[g] !== null ? det() : "", hay = cuerpo.includes('data-a="barra"');
+    return `<section class="tw caja ${cl}"><h2>${tit}</h2><p class="muted exp">${exp}</p>${cuerpo}${hay ? `<div class="det" id="d-${g}" aria-live="polite">${d || '<p class="note">Tocá una barra para ver el detalle.</p>'}</div>` : ""}</section>`;
+  }
+  const detCab = (t, s) => `<div class="det-cab"><div><b>${esc(t)}</b><small>${s}</small></div><button class="ib chico" data-a="cerrarDet" aria-label="Cerrar detalle">×</button></div>`;
+  const mas = (l, n, f, que) => l.slice(0, n).map(f).join("") + (l.length > n ? `<p class="note">Y ${plural(l.length - n, que)} más.</p>` : "");
+  const filaVenta = (v) => `<button class="linea enl2" data-a="ver" data-v="${v.id}"><span class="it"><b>${esc(v.items.map((i) => `${i.cantidad > 1 ? i.cantidad + " × " : ""}${i.nombre} (${i.variante})`).join(", "))}</b><small>${dia(v.fecha)} ${hora(v.fecha)} · ${esc(v.cliente || "Sin nombre")} · ${v.medio === "Pendiente" ? "Falta cobrar" : v.medio}</small></span><span class="num sub">${money(v.total)}</span></button>`;
+  const filaDato = (b, s, n) => `<div class="linea"><span class="it"><b>${esc(b)}</b><small>${s}</small></span><span class="num sub">${n}</span></div>`;
+  const cap = (t) => t[0].toUpperCase() + t.slice(1);
+  function juntar(l, k, t) { const m = new Map(); for (const r of l) { const c = k(r), a = m.get(c) || { t: t(r), u: 0, monto: 0, costo: 0 }; a.u += r.i.cantidad; a.monto += r.monto; a.costo += r.costo; m.set(c, a); } return [...m.values()].sort((a, b) => b.monto - a.monto); }
+
+  function detTiempo(T) {
+    const j = T.findIndex((t) => t.k === SEL.tiempo), t = T[j]; if (!t) return "";
+    const ir = (n, tx) => `<button class="btn" id="d-ir${n > j ? "s" : "a"}" data-a="barra" data-v="tiempo|${T[n]?.k}" ${T[n] ? "" : "disabled"}>${tx}</button>`;
+    const pr = juntar(t.l.flatMap(renglones), (r) => r.i.pid + r.i.vid, (r) => `${r.i.nombre} (${r.i.variante})`);
+    return detCab(`${cap(t.largo)}: ${money(t.n)}`, t.l.length ? `${plural(t.l.length, "venta")} · ${plural(suma(t.l, unidades), "unidad", "unidades")}` : "No hubo ventas") +
+      (t.l.length ? `<div class="det-dos"><div><span class="lbl">Qué se vendió</span>${mas(pr, 6, (p) => filaDato(p.t, plural(p.u, "unidad", "unidades"), money(p.monto)), "producto")}</div><div><span class="lbl">Ventas</span>${mas(t.l, 6, filaVenta, "venta")}</div></div>` : "") +
+      `<div class="acc">${ir(j - 1, F.resumen === "12" ? "Mes anterior" : "Día anterior")}${ir(j + 1, F.resumen === "12" ? "Mes siguiente" : "Día siguiente")}</div>`;
+  }
+  function detProducto(x) {
+    if (!x) return ""; const u = suma(x.l, (r) => r.i.cantidad), p = prod(x.k), c = x.l.every((r) => r.costo) ? suma(x.l, (r) => r.costo) : null;
+    return detCab(`${x.t}: ${money(x.n)}`, `${plural(u, "unidad vendida", "unidades vendidas")} · ${c === null ? "falta cargar el costo" : `ganancia ${money(x.n - c)}`}${p ? ` · quedan ${uStock(p)}` : ""}`) + mas(juntar(x.l, (r) => r.i.vid, (r) => r.i.variante), 8, (v) => filaDato(v.t, plural(v.u, "unidad", "unidades"), money(v.monto)), "variante");
+  }
+  function detCategoria(x) {
+    if (!x) return ""; const l = juntar(x.l, (r) => r.i.pid, (r) => r.i.nombre);
+    return detCab(`${x.t}: ${money(x.n)}`, `${plural(l.length, "producto")} · ${plural(suma(l, (p) => p.u), "unidad", "unidades")}`) + mas(l, 8, (p) => filaDato(p.t, plural(p.u, "unidad", "unidades"), money(p.monto)), "producto");
+  }
+  function detVentas(l) { if (!l) return ""; const m = l[0].medio; return detCab(`${m === "Pendiente" ? "Queda debiendo" : m}: ${money(suma(l, (v) => v.total))}`, plural(l.length, "venta")) + mas(l, 6, filaVenta, "venta"); }
+  function detQueda(x) {
+    if (!x) return ""; const l = juntar(x.l, (r) => r.i.pid, (r) => r.i.nombre), t = suma(l, (p) => p.monto), f = x.k === "costo" ? (p) => p.costo : x.k === "gan" ? (p) => p.monto - p.costo : (p) => p.monto;
+    const exp = x.k === "sin" ? 'No se sabe cuánto dejan. <a href="#costos">Cargar costos</a>' : t ? `${Math.round((x.n / t) * 100)}% de lo vendido con costo cargado` : "";
+    return detCab(`${x.t}: ${money(x.n)}`, exp) + mas(l.sort((a, b) => f(b) - f(a)), 8, (p) => filaDato(p.t, `${plural(p.u, "unidad", "unidades")} · vendido ${money(p.monto)}`, money(f(p))), "producto");
+  }
+  function detEstado(x) {
+    if (!x) return ""; const l = [...x.l].sort((a, b) => a.v.stock - b.v.stock);
+    return detCab(`${x.t}: ${plural(x.n, "variante")}`, x.k === "ok" ? "Por encima del mínimo" : '<a href="#reposicion">Ir a Reposición</a>') + `<div class="det-dos una">${mas(l, 10, (y) => filaDato(y.p.nombre, `${esc(y.v.nombre)} · mínimo ${y.p.minimo ?? 0}`, y.v.stock > 0 ? `${y.v.stock} u.` : "Agotado"), "variante")}</div>`;
+  }
+
   /* ---------- vistas ---------- */
   const VISTAS = {
+    resumen() {
+      const h = new Date(), mes = ventas.filter((v) => enPeriodo(v.fecha, "mes")), hoy = ventas.filter((v) => enPeriodo(v.fecha, "hoy"));
+      const deben = ventas.filter((v) => !cobrada(v)), falta = ventas.filter((v) => cobrada(v) && !conComp(v)).length;
+      const conM = mes.map((v) => [v, costoVenta(v)]).filter((x) => x[1] !== null), ganM = suma(conM, ([v, c]) => v.total - c), sinM = mes.length - conM.length;
+      const P = getProductos(), vars = P.flatMap((p) => (p.variantes || []).map((v) => ({ p, v, n: lvl(+v.stock || 0, p) })));
+      const agot = vars.filter((x) => x.n === "bad").length, sinCosto = P.filter((p) => !+p.costo).length, pend = P.filter((p) => p.pendienteWeb).length;
+      const fecha = h.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+      const res = [[deben.length, "venta", "ventas", "por cobrar", "ventas"], [falta, "venta", "ventas", "sin comprobante", "ventas"], [agot, "variante agotada", "variantes agotadas", "", "reposicion"], [sinCosto, "producto", "productos", "sin costo", "costos"], [pend, "producto", "productos", "sin subir a la web", "web"]]
+        .filter((x) => x[0]).map(([n, a, b, t, r]) => [n, `${n === 1 ? a : b} ${t}`, r]);
+
+      const T = tramos(), L = ventas.filter((v) => v.fecha >= T[0].desde), lineas = L.flatMap(renglones);
+      const agr = (l, k, f) => { const m = new Map(); for (const x of l) { const c = k(x), a = m.get(c) || { k: c, n: 0, l: [] }; a.n += f(x); a.l.push(x); m.set(c, a); } return [...m.values()].sort((a, b) => b.n - a.n); };
+      const prods = agr(lineas, (r) => r.i.pid, (r) => r.monto).map((x) => ({ ...x, t: x.l[0].i.nombre }));
+      const catego = agr(lineas, (r) => prod(r.i.pid)?.categoria || "Sin categoría", (r) => r.monto).map((x) => ({ ...x, t: x.k }));
+      const pagos = agr(L, (v) => v.medio, (v) => v.total).map((x) => ({ ...x, t: x.k === "Pendiente" ? "Queda debiendo" : x.k }));
+      const con = lineas.filter((r) => r.costo), sin = lineas.filter((r) => !r.costo);
+      const queda = L.length ? [{ k: "costo", t: "Costo de la mercadería", n: suma(con, (r) => r.costo), l: con }, { k: "gan", t: "Ganancia", n: suma(con, (r) => r.monto - r.costo), l: con }, ...(sin.length ? [{ k: "sin", t: "Sin costo cargado", n: suma(sin, (r) => r.monto), l: sin }] : [])] : [];
+      const estado = [["ok", "Con stock"], ["warn", "Stock bajo"], ["bad", "Agotadas"]].map(([k, t]) => { const l = vars.filter((x) => x.n === k); return { k, t, n: l.length, l, color: k }; });
+      const vacioG = '<p class="muted">Todavía no hay ventas en este período.</p>';
+
+      return `<div class="ph"><div><h1>Resumen</h1><div class="muted">${fecha[0].toUpperCase() + fecha.slice(1)}</div></div></div>
+      <section class="kpis">${kpi("Vendido hoy", money(suma(hoy, (v) => v.total)), hoy.length ? plural(hoy.length, "venta") : "Todavía sin ventas")}${kpi("Vendido este mes", money(suma(mes, (v) => v.total)), plural(mes.length, "venta"))}${kpi("Ganancia del mes", mes.length && !conM.length ? "—" : money(ganM), sinM ? `Sin contar ${plural(sinM, "venta")} sin costo` : "Vendido menos costo", ganM > 0 ? "ok" : ganM < 0 ? "bad" : "")}${kpi("Por cobrar", money(suma(deben, (v) => v.total)), deben.length ? plural(deben.length, "venta") : "Nadie les debe", deben.length ? "warn" : "")}</section>
+      ${res.length ? `<section class="tw caja"><h2>Para resolver</h2><div class="res">${res.map(([n, t, r]) => `<a href="#${r}"><b class="num">${n}</b><span>${t}</span></a>`).join("")}</div></section>` : ""}
+      <div class="bar"><h2>Cómo vienen las ventas</h2><div class="r"><div class="chips" role="group" aria-label="Período de los gráficos">${[["7", "7 días"], ["30", "30 días"], ["12", "12 meses"]].map(([k, t]) => `<button class="chip" data-a="per" data-v="resumen|${k}" aria-pressed="${F.resumen === k}">${t}</button>`).join("")}</div></div></div>
+      <div class="grafs">
+        ${graf("tiempo", F.resumen === "12" ? "Ventas por mes" : "Ventas por día", `Cuánto vendieron ${F.resumen === "12" ? "cada mes" : "cada día"}. En total, ${money(suma(L, (v) => v.total))}.`, L.length ? columnas(T) : vacioG, () => detTiempo(T), "ancho")}
+        ${graf("prods", "Productos que más venden", "Ordenados por plata vendida.", prods.length ? barras("prods", prods.slice(0, 6), money, prods.length > 6 ? `Y ${plural(prods.length - 6, "producto")} más, por ${money(suma(prods.slice(6), (x) => x.n))}.` : "") : vacioG, () => detProducto(prods.find((x) => x.k === SEL.prods)))}
+        ${graf("cats", "Ventas por categoría", "Qué tipo de producto trae más plata.", catego.length ? barras("cats", catego, money) : vacioG, () => detCategoria(catego.find((x) => x.k === SEL.cats)))}
+        ${graf("pagos", "Cómo les pagan", "Lo vendido según la forma de pago.", pagos.length ? barras("pagos", pagos, money) : vacioG, () => detVentas(pagos.find((x) => x.k === SEL.pagos)?.l))}
+        ${graf("queda", "Qué queda de lo vendido", "Cuánto se fue en mercadería y cuánto es ganancia.", queda.length ? barras("queda", queda, money) : vacioG, () => detQueda(queda.find((x) => x.k === SEL.queda)))}
+        ${graf("estado", "Estado del stock", "Cuántas variantes hay en cada situación, hoy.", vars.length ? barras("estado", estado, (n) => n.toLocaleString("es-AR")) : '<p class="muted">Todavía no hay productos cargados.</p>', () => detEstado(estado.find((x) => x.k === SEL.estado)), "ancho")}
+      </div>`;
+    },
+
+    web() {
+      const P = getProductos(), pend = P.filter((p) => p.pendienteWeb), vis = P.filter((p) => (p.variantes || []).some((v) => v.web)), u = getUltimaSubida();
+      const orden = [...P].sort((a, b) => !!b.pendienteWeb - !!a.pendienteWeb || a.nombre.localeCompare(b.nombre, "es"));
+      return cab("Lo que cambiás en la app recién pasa a la web cuando tocás el botón.", `<button class="btn pri" data-a="subirWeb" ${P.length ? "" : "disabled"}>${pend.length ? `Subir ${plural(pend.length, "producto")} a la web` : "Volver a subir todo"}</button>`) + `
+      <section class="kpis tres">${kpi("Sin subir", pend.length, pend.length ? "Productos con cambios" : "Está todo al día", pend.length ? "warn" : "ok")}${kpi("Visibles en la web", vis.length, `De ${plural(P.length, "producto")}`)}${kpi("Última subida", u ? dia(u.getTime()) : "—", u ? `A las ${hora(u.getTime())} hs` : "Todavía no se subió nada")}</section>
+      ${P.length ? `<div class="tw"><table aria-label="Productos en la web"><thead><tr><th>Producto</th><th class="ra hc">Precio</th><th class="hc">Variantes visibles</th><th>Estado</th></tr></thead><tbody>${orden.map((p) => { const n = (p.variantes || []).filter((v) => v.web).length, t = (p.variantes || []).length; return `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")}<span class="mp"> · ${n} de ${t} visibles</span>`)}</td><td class="ra num hc">${money(p.precio)}</td><td class="hc">${n} de ${t}</td><td>${p.pendienteWeb ? '<span class="tag t-warn">Sin subir</span>' : n ? '<span class="tag t-ok">Al día</span>' : '<span class="tag gris">Oculto</span>'}</td></tr>`; }).join("")}</tbody></table></div><p class="note">Para mostrar u ocultar una variante, usá el botón Web en Inventario. Los costos, clientes y ventas nunca se suben.</p>` : vacio("Todavía no hay productos cargados.")}`;
+    },
+
     venta() {
       const sub = suma(nv.items, (i) => i.precio * i.cantidad), desc = Math.min(num(nv.desc), sub);
       const w = norm(nv.q).split(/\s+/).filter(Boolean), L = [];
@@ -199,7 +311,7 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
   function irARuta() {
     const h = location.hash.slice(1);
     if (h === "carro") return;
-    ruta = h === "finanzas" ? "costos" : VISTAS[h] ? h : "inventario";
+    ruta = h === "finanzas" ? "costos" : h === "inventario" || VISTAS[h] ? h : "resumen";
     $("side").classList.remove("open"); $("scrim").classList.remove("open");
     cerrarPanel(); pintar(); scrollTo(0, 0);
   }
@@ -384,7 +496,15 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
 
   /* ---------- acciones ---------- */
   const ACC = {
-    per(v) { const [c, k] = v.split("|"); F[c] = k; pintar(); },
+    per(v) { const [c, k] = v.split("|"); F[c] = k; if (c === "resumen") for (const g in SEL) if (g !== "estado") SEL[g] = null; pintar(); },
+    // Tocar la misma barra otra vez cierra el detalle
+    barra(v) {
+      const c = v.indexOf("|"), g = v.slice(0, c), k = g === "tiempo" ? +v.slice(c + 1) : v.slice(c + 1);
+      SEL[g] = SEL[g] === k ? null : k; pintar();
+      if (SEL[g] !== null) { const d = $("d-" + g), b = d.getBoundingClientRect(); if (b.top > innerHeight - 140) d.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    },
+    cerrarDet() { const g = document.activeElement?.closest(".det")?.id.slice(2); if (g) { SEL[g] = null; pintar(); document.querySelector(`[id^="g-${g}-"]`)?.focus({ preventScroll: true }); } },
+    subirWeb,
     sumar(v) {
       const [pid, vid] = v.split("|"), p = prod(pid), x = p?.variantes.find((y) => y.id === vid); if (!x) return;
       const i = nv.items.find((y) => y.pid === pid && y.vid === vid);

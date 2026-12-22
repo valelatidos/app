@@ -235,3 +235,35 @@ label.p{cursor:pointer}label.p input{width:18px;height:18px;accent-color:var(--a
 #vista .num{white-space:nowrap}
 body:has(#gov.open) .toast{bottom:auto;top:12px}
 @media(max-width:640px){#vista table .ph-box{display:none}#gDf .btn.pri{flex:1 0 100%;order:-1;height:42px}}
+
+/* ---------- resumen: gráficos ---------- */
+.caja{padding:16px;overflow:visible}.caja .exp{margin:2px 0 14px}
+.t-ok,.tag.gris{white-space:nowrap}.tag.gris{background:var(--surface-2);color:var(--ink-2)}
+.res{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.res a{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;color:var(--ink);text-decoration:none;font-weight:500}
+.res a:hover{border-color:var(--border-strong);background:var(--surface-2)}.res b{color:var(--warn);font-weight:700}
+.grafs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.grafs .ancho{grid-column:1/-1}
+.cols{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px}
+.eje{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:11px;line-height:12px;color:var(--ink-2);height:192px;margin:-6px 0}
+.plot{display:grid;height:180px;gap:2px;background:linear-gradient(var(--border),var(--border)) 0 0/100% 1px no-repeat,linear-gradient(var(--border),var(--border)) 0 50%/100% 1px no-repeat;border-bottom:1px solid var(--border-strong)}
+.col{position:relative;display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0;border:0;background:none;cursor:pointer}
+.col i{display:block;width:100%;max-width:44px;background:var(--accent);border-radius:4px 4px 0 0}
+.plot.n7 .col i,.plot.n12 .col i{width:64%}
+.col:hover{background:rgb(15 23 42/.05)}
+.consel .col i{opacity:.32}.consel .col[aria-pressed=true] i{opacity:1}
+.col[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12px;line-height:16px;font-weight:500;padding:5px 9px;border-radius:6px;white-space:nowrap;display:none;pointer-events:none;z-index:5}
+.col.izq::after{left:0;transform:none}.col.der::after{left:auto;right:0;transform:none}
+@media(hover:hover){.col:hover::after{display:block}}
+.etq{grid-column:2;display:grid;gap:2px;font-size:11px;line-height:14px;color:var(--ink-2)}.etq span{text-align:center;white-space:nowrap;overflow:visible;display:flex;justify-content:center}
+.hb{display:flex;flex-direction:column;gap:4px;margin:0 -8px}
+.fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:7px 8px;border:0;background:none;border-radius:6px;text-align:left;cursor:pointer;width:100%}
+.fila span{overflow-wrap:anywhere}.fila i{grid-column:1/-1;height:10px;background:var(--surface-2);border-radius:0 4px 4px 0;overflow:hidden;display:block}
+.fila em{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}.fila em[style*="--ok"]{background:var(--ok)}
+.fila:hover,.fila[aria-pressed=true]{background:var(--bg)}.fila[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.consel .fila em{opacity:.35}.consel .fila[aria-pressed=true] em{opacity:1}
+.det{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.det .note{margin:0;color:var(--ink-2)}.det .linea:last-child{border-bottom:0}.det .acc{margin-top:10px}
+.det .linea+.note{padding-top:8px}
+.det-cab{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:4px}.det-cab b{font-size:14px;font-weight:600;display:block}.det-cab small{font-size:12px;color:var(--ink-2)}.det-cab a{color:var(--accent-ink);font-weight:600}
+.ib.chico{width:32px;height:32px;font-size:16px;flex:none}
+.det-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin-top:8px}
+@media(max-width:820px){.grafs,.det-dos{grid-template-columns:minmax(0,1fr)}.det-dos{gap:14px}.det-dos.una{gap:0}.bar .r{margin-left:0}.eje{font-size:10.5px}.det .acc .btn{flex:1;height:42px}.fila{padding:9px 8px}.ib.chico{width:40px;height:40px}}

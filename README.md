@@ -16,7 +16,7 @@ No usa nada para compilar: son archivos HTML, CSS y JavaScript que se suben tal 
 | `index.html` | La app |
 | `css/app.css` | Estilos (colores de Vale, tipografía) |
 | `js/app.js` | Ingreso, inventario, fotos y subida a la web |
-| `js/gestion.js` | Ventas, comprobantes, recibos, clientes, reposición y finanzas |
+| `js/gestion.js` | Resumen con gráficos, ventas, comprobantes, recibos, clientes, reposición, finanzas y sincronización web |
 | `js/firebase-config.js` | **La configuración de tu proyecto de Firebase (hay que completarla)** |
 | `firestore.rules` | Seguridad de la base de datos y las fotos (se pega en Firebase Console) |
 | `img/logo.png` | Logo |

@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=6";
+import { crearGestion } from "./gestion.js?v=7";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg });
+const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -69,7 +69,7 @@ function start() {
     productos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     drawCats(); draw(); drawSync(); gestion.pintar();
   }, (e) => toast("No se pudieron leer los productos: " + e.code)));
-  unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); }));
+  unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); gestion.pintar(); }));
   gestion.suscribir(unsub);
 }
 
@@ -206,12 +206,10 @@ async function subirWeb() {
   btn.disabled = false; drawSync();
 }
 $("syncBtn").onclick = subirWeb;
-$("navSync").onclick = (e) => { e.preventDefault(); subirWeb(); };
 
-/* ---------- menú en celular y secciones que vienen ---------- */
+/* ---------- menú en celular ---------- */
 $("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
 $("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
-document.querySelectorAll("[data-soon]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); toast("Esta sección se arma en los próximos pasos"); }));
 $("saleBtn").onclick = () => { location.hash = "venta"; };
 
 /* ---------- buscador Ctrl+K ---------- */
