@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=7";
+import { crearGestion } from "./gestion.js?v=8";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -313,15 +313,33 @@ $("pickBtn").onclick = () => $("fileIn").click();
 $("fileIn").onchange = async (e) => {
   const f = e.target.files?.[0]; e.target.value = "";
   if (!f) return;
-  if (!f.type.startsWith("image/")) return toast("El archivo tiene que ser una imagen");
+  const id = ed?.id;
+  $("pickBtn").disabled = $("pSave").disabled = true; $("pickBtn").textContent = "Leyendo la foto…";
   try {
-    const bmp = await createImageBitmap(f);
+    const bmp = await leerImagen(f);
+    if (ed?.id !== id) return; // cerró el editor mientras se leía
     ed.nueva = { full: aJpeg(bmp, 1000, 650000), thumb: aJpeg(bmp, 160, 12000) };
     ed.quitar = false;
     ed.img = { ...(ed.img || {}), x: 50, y: 50, z: 1 };
     drawFrame();
-  } catch (err) { toast("No se pudo leer la foto. Probá con otra (JPG o PNG)."); }
+  } catch (err) { toast(err.propio ? err.message : "No se pudo leer la foto. Probá con otra (JPG o PNG)."); if (ed) drawFrame(); }
+  finally { $("pickBtn").disabled = $("pSave").disabled = false; }
 };
+// Abre cualquier foto. Las de iPhone (HEIC) se convierten acá mismo: el conversor pesa 3 MB y se baja solo si hace falta.
+// Mira el contenido y no el nombre, porque lo que se baja de Drive a veces viene sin tipo o con otra extensión.
+async function leerImagen(f) {
+  const error = (m) => Object.assign(new Error(m), { propio: true });
+  const b = new Uint8Array(await f.slice(0, 32).arrayBuffer()), t = String.fromCharCode(...b);
+  if (!b.length) throw error("El archivo está vacío. Volvé a descargarlo.");
+  if (t.startsWith("PK")) throw error("Es un ZIP: descomprimilo y elegí las fotos de adentro");
+  if (t.startsWith("%PDF")) throw error("Es un PDF: sacale una captura y subí la imagen");
+  if (/^\s*(<!doctype|<html)/i.test(t)) throw error("Drive no bajó la foto. Abrila en Drive y tocá Descargar.");
+  try { return await createImageBitmap(f); } catch (e) {}
+  if (t.slice(4, 8) !== "ftyp" || !/hei|hev|mif1|msf1/.test(t)) throw error("No se pudo leer la foto. Probá con otra (JPG o PNG).");
+  toast("Foto de iPhone: convirtiéndola, tarda unos segundos…");
+  const { heicTo } = await import("./vendor/heic-to.js");
+  return createImageBitmap(await heicTo({ blob: f, type: "image/jpeg", quality: 0.92 }));
+}
 // Achica la foto y la pasa a JPEG en texto (data URL), bajando la calidad hasta que entre en el límite.
 // Firestore acepta hasta 1 MB por documento: la foto grande queda en ~650 KB como máximo.
 function aJpeg(bmp, max, limite) {

@@ -8,7 +8,7 @@ const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
 const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, subirWeb, getUltimaSubida }) {
+export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
   let ventas = [], error = "", ruta = "resumen", carga = false;
   const V = () => ({ items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
@@ -368,8 +368,7 @@ export function crearGestion({ db, getProductos, getUsuario, esc, money, toast, 
   let destino = null; // "nueva" o el id de la venta
   $("compIn").onchange = async (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
-    if (!f.type.startsWith("image/")) return toast("Tiene que ser una imagen: si es PDF, sacale una captura");
-    let img; try { img = aJpeg(await createImageBitmap(f), 1400, 800000); } catch (x) { return toast("No se pudo leer la imagen. Probá con otra."); }
+    let img; try { img = aJpeg(await leerImagen(f), 1400, 800000); } catch (x) { return toast(x.propio ? x.message : "No se pudo leer la imagen. Probá con otra."); }
     if (destino === "nueva") { nv.archivo = img; pintar(); return toast("Comprobante listo. Se guarda al registrar la venta."); }
     if (await guardarComprobante(destino, img)) abrirVenta(destino);
   };
