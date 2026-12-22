@@ -14,6 +14,7 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
   let nv = V();
   const F = { resumen: "30", ventas: "mes", costos: "mes", cliente: "" };
   const repo = new Map();
+  let obsBarra = null;
   let detalle = null; // qué muestra el panel de la derecha
 
   /* ---------- cuentas ---------- */
@@ -65,6 +66,21 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
   const chipsPer = (cual) => `<div class="chips" role="group" aria-label="Período">${PERIODOS.map(([k, t]) => `<button class="chip" data-a="per" data-v="${cual}|${k}" aria-pressed="${F[cual] === k}">${t}</button>`).join("")}</div>`;
   const vacio = (t, btn = "") => `<div class="tw"><div class="empty"><span>${t}</span>${btn}</div></div>`;
   const tabsFin = () => `<div class="chips" role="group" aria-label="Finanzas">${FINANZAS.map((r) => `<a class="chip" href="#${r}" ${r === ruta ? 'aria-current="page"' : ""}>${TITULOS[r]}</a>`).join("")}</div>`;
+  // Lista de productos de Nueva venta: al buscar se redibuja solo esta parte.
+  function listaVenta() {
+      const w = norm(nv.q).split(/\s+/).filter(Boolean), L = [];
+      for (const p of getProductos()) for (const v of p.variantes || []) {
+        const t = norm(`${p.nombre} ${v.nombre} ${p.categoria} ${v.sku}`);
+        if (w.every((x) => t.includes(x))) L.push({ p, v });
+      }
+      L.sort((a, b) => (b.v.stock > 0) - (a.v.stock > 0));
+      const enCarro = (p, v) => nv.items.find((i) => i.pid === p.id && i.vid === v.id)?.cantidad || 0;
+    return `<div class="tw lista">${L.slice(0, 40).map(({ p, v }) => {
+            const libre = (+v.stock || 0) - enCarro(p, v);
+            return `<button class="item" data-a="sumar" data-v="${esc(p.id)}|${esc(v.id)}" ${libre <= 0 ? "disabled" : ""}>${thumb(p)}<span class="it"><b>${esc(p.nombre)}</b><small>${esc(v.nombre)} · ${libre > 0 ? plural(libre, "disponible") : enCarro(p, v) ? "ya agregaste todo" : "agotado"}</small></span><span class="num">${money(p.precio)}</span><span class="mas" aria-hidden="true">+</span></button>`;
+          }).join("") || '<div class="empty">No hay productos con esa búsqueda.</div>'}</div>
+          ${L.length > 40 ? `<p class="note">Se muestran 40 de ${L.length}. Buscá por nombre para encontrar el resto.</p>` : ""}`;
+  }
   const celda = (p, nombre, sub) => `<div class="p">${p ? thumb(p) : '<div class="ph-box"></div>'}<div><b>${esc(nombre)}</b><small>${sub}</small></div></div>`;
   const marca = (v) => !cobrada(v) ? '<span class="tag t-warn">Falta cobrar</span>' : v.comprobante ? '<span class="tag t-ok">Comprobante cargado</span>' : v.recibo ? '<span class="tag t-ok">Recibo hecho</span>' : '<span class="tag t-warn">Falta comprobante</span>';
 
@@ -184,22 +200,11 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
 
     venta() {
       const sub = suma(nv.items, (i) => i.precio * i.cantidad), desc = Math.min(num(nv.desc), sub);
-      const w = norm(nv.q).split(/\s+/).filter(Boolean), L = [];
-      for (const p of getProductos()) for (const v of p.variantes || []) {
-        const t = norm(`${p.nombre} ${v.nombre} ${p.categoria} ${v.sku}`);
-        if (w.every((x) => t.includes(x))) L.push({ p, v });
-      }
-      L.sort((a, b) => (b.v.stock > 0) - (a.v.stock > 0));
-      const enCarro = (p, v) => nv.items.find((i) => i.pid === p.id && i.vid === v.id)?.cantidad || 0;
       return cab("Elegí los productos y registrá el cobro. El stock se descuenta solo.") + `
       <div class="pos">
         <section>
-          <input class="in ancho" id="vQ" type="search" autocomplete="off" placeholder="Buscar producto, variante o SKU" aria-label="Buscar producto" value="${esc(nv.q)}">
-          <div class="tw lista">${L.slice(0, 40).map(({ p, v }) => {
-            const libre = (+v.stock || 0) - enCarro(p, v);
-            return `<button class="item" data-a="sumar" data-v="${esc(p.id)}|${esc(v.id)}" ${libre <= 0 ? "disabled" : ""}>${thumb(p)}<span class="it"><b>${esc(p.nombre)}</b><small>${esc(v.nombre)} · ${libre > 0 ? plural(libre, "disponible") : enCarro(p, v) ? "ya agregaste todo" : "agotado"}</small></span><span class="num">${money(p.precio)}</span><span class="mas" aria-hidden="true">+</span></button>`;
-          }).join("") || '<div class="empty">No hay productos con esa búsqueda.</div>'}</div>
-          ${L.length > 40 ? `<p class="note">Se muestran 40 de ${L.length}. Buscá por nombre para encontrar el resto.</p>` : ""}
+          <input class="in ancho" id="vQ" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar producto, variante o SKU" aria-label="Buscar producto" value="${esc(nv.q)}">
+          <div id="vLista">${listaVenta()}</div>
         </section>
         <section class="carro" id="carro">
           <h2>Venta</h2>
@@ -306,6 +311,10 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
     const a = document.activeElement, guarda = a && a.id && $("vista").contains(a) && a.tagName === "INPUT" && a.type !== "checkbox" ? { id: a.id, val: a.value, s: a.type === "number" ? null : a.selectionStart } : a?.id && $("vista").contains(a) ? { id: a.id } : null;
     const aviso = error ? `<div class="aviso">${error}</div>` : "";
     $("vista").innerHTML = aviso + (!carga && !error && ruta !== "venta" ? '<div class="empty">Cargando…</div>' : VISTAS[ruta]());
+    // La barra "Ver venta" se esconde cuando el recuadro de la venta ya está a la vista, para no taparlo.
+    obsBarra?.disconnect(); obsBarra = null;
+    const bv = $("vista").querySelector(".barv"), ca = $("carro");
+    if (bv && ca && "IntersectionObserver" in window) { obsBarra = new IntersectionObserver(([e]) => bv.classList.toggle("oculta", e.isIntersecting), { rootMargin: "0px 0px -60px 0px" }); obsBarra.observe(ca); }
     if (guarda && $(guarda.id)) { const e = $(guarda.id); e.focus({ preventScroll: true }); if (guarda.val !== undefined) { if (e.value !== guarda.val) e.value = guarda.val; if (guarda.s !== null) try { e.setSelectionRange(guarda.s, guarda.s); } catch (x) {} } }
   }
   function irARuta() {
@@ -529,10 +538,12 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
   };
   const clic = (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled || b.dataset.a === "rsel") return; if (b.tagName === "A") e.preventDefault(); ACC[b.dataset.a]?.(b.dataset.v); };
   $("vista").addEventListener("click", clic); $("gov").addEventListener("click", clic);
+  let tBus = 0;
   $("vista").addEventListener("input", (e) => {
     const i = e.target;
-    if (i.id === "vQ") { nv.q = i.value; pintar(); }
-    if (i.id === "cQ") { F.cliente = i.value; pintar(); }
+    // Buscar no redibuja la pantalla entera (en el celular trababa el teclado).
+    if (i.id === "vQ") { nv.q = i.value; clearTimeout(tBus); tBus = setTimeout(() => { const l = $("vLista"); if (l) l.innerHTML = listaVenta(); }, 150); }
+    if (i.id === "cQ") { F.cliente = i.value; clearTimeout(tBus); tBus = setTimeout(pintar, 200); }
     if (i.id === "vTel") nv.telefono = i.value;
     if (i.id === "vCli") { nv.cliente = i.value; const c = clientes().find((x) => x.k === norm(i.value)); if (c?.telefono && !nv.telefono) $("vTel").value = nv.telefono = c.telefono; }
     if (i.id === "vDesc") { nv.desc = i.value; const s = suma(nv.items, (x) => x.precio * x.cantidad); $("vTot").textContent = money(s - Math.min(num(i.value), s)); }
