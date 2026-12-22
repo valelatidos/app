@@ -267,3 +267,28 @@ body:has(#gov.open) .toast{bottom:auto;top:12px}
 .ib.chico{width:32px;height:32px;font-size:16px;flex:none}
 .det-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin-top:8px}
 @media(max-width:820px){.grafs,.det-dos{grid-template-columns:minmax(0,1fr)}.det-dos{gap:14px}.det-dos.una{gap:0}.bar .r{margin-left:0}.eje{font-size:10.5px}.det .acc .btn{flex:1;height:42px}.fila{padding:9px 8px}.ib.chico{width:40px;height:40px}}
+
+/* ---------- inventario en el celular: tarjetas ---------- */
+.cards{display:none}
+@media(max-width:640px){
+  .tw:has(.cards){background:none;border:0;overflow:visible}
+  .tw table{display:none}
+  .cards{display:flex;flex-direction:column;gap:10px}
+  .pc{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .pc-h{display:flex;align-items:center;gap:12px;padding:12px}
+  .pc-h .ph-box{width:64px;height:64px;border-radius:8px}
+  .pc-t{flex:1;min-width:0}
+  .pc-t b{display:block;font-size:15px;line-height:20px;font-weight:600}
+  .pc-t small{display:block;font-size:13px;color:var(--ink-2);margin-top:2px}
+  .pc-h .edit{align-self:flex-start;padding:6px 8px}
+  .pc-v{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--border)}
+  .pc-v .vn{flex:1;min-width:0}
+  .pc-v .vn b{display:block;font-weight:500;font-size:14px}
+  .pc-v .vn small{display:block;font-size:12px;color:var(--ink-3)}
+  .pc-v .lbl{font-size:12px;color:var(--ink-2);font-weight:500}
+  .pc-v .stk{gap:4px}.pc-v .stk button{width:36px;height:36px;font-size:17px}.pc-v .stk input{width:44px;height:36px;font-size:15px}
+  .pc-v .stk .lv{display:none}
+  .pc-w{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+  .pc-mas{width:100%;border:0;border-top:1px solid var(--border);background:var(--bg);padding:10px;font-weight:600;color:var(--accent-ink);cursor:pointer}
+  .pc-v.fl{animation:fl 1.2s ease-out}
+}

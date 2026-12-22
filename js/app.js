@@ -85,8 +85,15 @@ function drawCats() {
   $("catList").innerHTML = cats().map((c) => `<option value="${esc(c)}">`).join("");
 }
 
+// Plurales y nombre de variante única ("Único" se muestra como "Modelo único").
+const pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+const esUnica = (n) => /^(único|unico|modelo único|modelo unico)?$/i.test(String(n || "").trim());
+const vNom = (n) => (esUnica(n) ? "Modelo único" : n);
+const stepper = (p, v, k) => { const l = lvl(v.stock, p); return `<div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(vNom(v.nombre))}">−</button><input type="number" min="0" inputmode="numeric" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(vNom(v.nombre))}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(vNom(v.nombre))}">+</button><span class="lv">${LBL[l]}</span></div>`; };
+const webSw = (v, k) => `<button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(vNom(v.nombre))} en la web"></button>`;
+
 function draw() {
-  let html = "", shown = 0, vars = 0;
+  let html = "", cards = "", shown = 0, vars = 0;
   for (const p of productos) {
     if (S.cat !== "Todas" && (p.categoria || "Sin categoría") !== S.cat) continue;
     const vs = (p.variantes || []).filter((v) => S.est === "all" || lvl(v.stock, p) === S.est);
@@ -96,30 +103,47 @@ function draw() {
     const tot = (p.variantes || []).reduce((a, v) => a + (+v.stock || 0), 0);
     const nv = (p.variantes || []).length;
     html += `<tr class="g" data-open="${open}"><td><button class="gt" data-g="${p.id}" aria-expanded="${open}"><span class="car">▾</span>${esc(p.nombre)} <span class="muted" style="font-weight:500">· ${nv} variante${nv === 1 ? "" : "s"}</span></button></td><td class="hc"></td><td class="hc"></td><td><span class="num muted">${tot} u.</span></td><td><button class="edit" data-e="${p.id}">Editar</button></td></tr>`;
+    // Tarjeta para celular: foto, nombre y precio arriba; debajo el stock de cada variante.
+    const unica = (p.variantes || []).length === 1 && esUnica(p.variantes[0].nombre);
+    cards += `<article class="pc"><div class="pc-h">${thumb(p, true)}<div class="pc-t"><b>${esc(p.nombre)}</b><small>${esc(p.categoria || "Sin categoría")} · <span class="num">${money(p.precio)}</span></small></div><button class="edit" data-e="${p.id}">Editar</button></div>`;
+    if (unica) {
+      const v = p.variantes[0], k = p.id + "|" + v.id;
+      if (vs.length) cards += `<div class="pc-v solo" data-row="${esc(k)}"><div class="vn"><span class="lbl">Stock</span><small class="num">${esc(v.sku || "")}</small></div>${stepper(p, v, k)}<label class="pc-w"><span class="lbl">Web</span>${webSw(v, k)}</label></div>`;
+    } else if (open) {
+      for (const v of vs) { const k = p.id + "|" + v.id; cards += `<div class="pc-v" data-row="${esc(k)}"><div class="vn"><b>${esc(vNom(v.nombre))}</b><small class="num">${esc(v.sku || "")}</small></div>${stepper(p, v, k)}<label class="pc-w"><span class="lbl">Web</span>${webSw(v, k)}</label></div>`; }
+    } else {
+      cards += `<button class="pc-mas" data-g="${p.id}">Ver ${pl(nv, "variante", "variantes")} · ${tot} u.</button>`;
+    }
+    cards += `</article>`;
     if (!open) continue;
     for (const v of vs) {
       const k = p.id + "|" + v.id, l = lvl(v.stock, p);
-      html += `<tr class="v" id="r-${esc(k)}"><td><div class="p">${thumb(p, true)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(v.nombre)}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
+      html += `<tr class="v" id="r-${esc(k)}" data-row="${esc(k)}"><td><div class="p">${thumb(p, true)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(vNom(v.nombre))}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
       <td class="hc">${esc(p.categoria || "—")}</td><td class="ra num hc">${money(p.precio)}</td>
       <td><div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(v.nombre)}">−</button><input type="number" min="0" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(v.nombre)}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(v.nombre)}">+</button><span class="lv">${LBL[l]}</span></div></td>
       <td><div class="swl"><button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(v.nombre)} en la web"></button><span class="wt">${v.web ? "Visible" : "Oculto"}</span></div></td></tr>`;
     }
   }
   $("rows").innerHTML = html;
+  $("cards").innerHTML = cards;
   const none = productos.length === 0;
   $("empty").hidden = shown > 0;
   $("emptyTxt").textContent = none ? "No hay productos todavía." : "No hay productos con esos filtros.";
   $("emptyNew").hidden = $("seedBtn").hidden = !none;
-  $("cnt").textContent = `${shown} productos · ${vars} variantes`;
+  $("cnt").textContent = `${pl(shown, "producto", "productos")} · ${pl(vars, "variante", "variantes")}`;
 
   let low = 0, out = 0, units = 0, nv = 0, web = 0;
   productos.forEach((p) => (p.variantes || []).forEach((v) => { units += +v.stock || 0; nv++; if (v.web) web++; const l = lvl(v.stock, p); if (l === "warn") low++; if (l === "bad") out++; }));
-  $("kProd").textContent = productos.length; $("kProdS").textContent = `${nv} variantes en ${cats().length} categorías`;
+  $("kProd").textContent = productos.length; $("kProdS").textContent = `${pl(nv, "variante", "variantes")} en ${pl(cats().length, "categoría", "categorías")}`;
   $("kUni").textContent = units.toLocaleString("es-AR"); $("kLow").textContent = low; $("kOut").textContent = out;
-  $("kWeb").textContent = `${web} variantes visibles en la web`;
-  $("sub").textContent = `${productos.length} productos · ${nv} variantes · ${units.toLocaleString("es-AR")} unidades`;
+  $("kWeb").textContent = `${pl(web, "variante visible", "variantes visibles")} en la web`;
+  $("sub").textContent = `${pl(productos.length, "producto", "productos")} · ${pl(nv, "variante", "variantes")} · ${units === 1 ? "1 unidad" : units.toLocaleString("es-AR") + " unidades"}`;
   $("expAll").textContent = S.closed.size ? "Expandir todo" : "Contraer todo";
 }
+
+// La tabla (compu) y las tarjetas (celu) comparten los mismos botones.
+function enLista(ev, fn) { $("rows").addEventListener(ev, fn); $("cards").addEventListener(ev, fn); }
+function filaVisible(k) { return [...document.querySelectorAll(`[data-row="${CSS.escape(k)}"]`)].find((el) => el.offsetParent !== null) || null; }
 
 function hace(d) {
   if (!d) return "nunca";
@@ -147,12 +171,12 @@ async function cambiarVariante(k, fn) {
       const vs = (d.data().variantes || []).map((v) => (v.id === vid ? fn({ ...v }) : v));
       tx.update(r, { variantes: vs, pendienteWeb: true, actualizado: serverTimestamp() });
     });
-    const row = document.getElementById("r-" + k);
+    const row = filaVisible(k);
     if (row) { row.classList.remove("fl"); void row.offsetWidth; row.classList.add("fl"); }
   } catch (e) { toast("No se pudo guardar el cambio. Revisá la conexión."); }
 }
 
-$("rows").addEventListener("click", (e) => {
+enLista("click", (e) => {
   const d = e.target.closest("[data-d]");
   if (d) return cambiarVariante(d.dataset.k, (v) => ({ ...v, stock: Math.max(0, (+v.stock || 0) + +d.dataset.d) }));
   const w = e.target.closest("[data-w]");
@@ -168,11 +192,11 @@ $("rows").addEventListener("click", (e) => {
     if (!okImg(p?.imagen?.thumb)) $("fileIn").click(); // sin foto: abre directo para elegir una
   }
 });
-$("rows").addEventListener("change", (e) => {
+enLista("change", (e) => {
   const i = e.target.closest("input[data-k]");
   if (i) { const q = Math.max(0, Math.floor(+i.value || 0)); cambiarVariante(i.dataset.k, (v) => ({ ...v, stock: q })); toast(`Stock actualizado: ${q} u.`); }
 });
-$("rows").addEventListener("keydown", (e) => { const i = e.target.closest("input[data-k]"); if (i && e.key === "Enter") i.blur(); });
+enLista("keydown", (e) => { const i = e.target.closest("input[data-k]"); if (i && e.key === "Enter") i.blur(); });
 
 $("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; drawCats(); draw(); });
 $("est").addEventListener("change", (e) => { S.est = e.target.value; draw(); });
@@ -227,7 +251,7 @@ function kGo(x) {
   if (!x) return;
   $("kov").classList.remove("open"); gestion.irInventario();
   S.cat = "Todas"; S.est = "all"; S.closed.delete(x.p.id); $("est").value = "all"; drawCats(); draw();
-  const r = document.getElementById("r-" + x.k);
+  const r = filaVisible(x.k);
   if (r) { r.scrollIntoView({ block: "center" }); r.classList.remove("fl"); void r.offsetWidth; r.classList.add("fl"); r.querySelector("input")?.focus(); }
 }
 $("openK").onclick = kOpen;
@@ -253,7 +277,7 @@ function openEditor(p) {
   const nuevo = !p;
   ed = {
     id: p?.id || doc(collection(db, "productos")).id, nuevo,
-    variantes: (p?.variantes || [{ id: rid(), nombre: "Único", sku: "", stock: 0, web: true }]).map((v) => ({ ...v })),
+    variantes: (p?.variantes || [{ id: rid(), nombre: "Modelo único", sku: "", stock: 0, web: true }]).map((v) => ({ ...v })),
     img: p?.imagen ? { ...p.imagen } : null, full: null, nueva: null, quitar: false
   };
   if (p?.imagen) {
@@ -387,7 +411,7 @@ $("pForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nombre = $("fNombre").value.trim();
   if (!nombre) { $("pErr").textContent = "Poné un nombre al producto."; return $("fNombre").focus(); }
-  if (ed.variantes.some((v) => !String(v.nombre).trim())) { $("pErr").textContent = "Cada variante necesita un nombre (por ejemplo \"Único\" o \"Rayas azul\")."; return; }
+  if (ed.variantes.some((v) => !String(v.nombre).trim())) { $("pErr").textContent = "Cada variante necesita un nombre (por ejemplo \"Modelo único\" o \"Rayas azul\")."; return; }
   $("pSave").disabled = true; $("pSave").textContent = "Guardando…"; $("pErr").textContent = "";
   try {
     const pos = { x: ed.img?.x ?? 50, y: ed.img?.y ?? 50, z: ed.img?.z ?? 1 };
