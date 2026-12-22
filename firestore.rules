@@ -43,6 +43,19 @@ service cloud.firestore {
       allow write: if permitido();
     }
 
+    // Ventas: privadas (tienen clientes y costos).
+    match /ventas/{id} {
+      allow read, write: if permitido();
+    }
+
+    // Imágenes de los comprobantes de pago: privadas.
+    match /comprobantes/{id} {
+      allow read, delete: if permitido();
+      allow create, update: if permitido()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000;
+    }
+
     // Todo lo demás, cerrado.
     match /{document=**} {
       allow read, write: if false;

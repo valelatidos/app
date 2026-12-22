@@ -15,7 +15,8 @@ No usa nada para compilar: son archivos HTML, CSS y JavaScript que se suben tal 
 |---|---|
 | `index.html` | La app |
 | `css/app.css` | Estilos (colores de Vale, tipografía) |
-| `js/app.js` | Toda la lógica |
+| `js/app.js` | Ingreso, inventario, fotos y subida a la web |
+| `js/gestion.js` | Ventas, comprobantes, recibos, clientes, reposición y finanzas |
 | `js/firebase-config.js` | **La configuración de tu proyecto de Firebase (hay que completarla)** |
 | `firestore.rules` | Seguridad de la base de datos y las fotos (se pega en Firebase Console) |
 | `img/logo.png` | Logo |
@@ -26,6 +27,9 @@ No usa nada para compilar: son archivos HTML, CSS y JavaScript que se suben tal 
 - `productos/{id}`: inventario privado (nombre, categoría, precio, mínimo, miniatura de la foto y variantes con stock).
 - `catalogo/{id}`: copia pública para la web, con nombre, categoría, precio, miniatura, posición de la foto y solo las variantes visibles con su stock.
 - `fotos/{id}`: foto grande de cada producto (JPEG en texto, hasta ~650 KB). Pública para que la web la muestre; solo la app la cambia.
+- `ventas/{id}`: ventas con productos, costo del momento, cliente, forma de pago. Privada.
+- `comprobantes/{id}`: imagen del comprobante de pago de cada venta. Privada.
+- `config/contador`: último número de venta.
 - `config/web`: fecha de la última subida a la web.
 
 ## Paso a paso

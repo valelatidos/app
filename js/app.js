@@ -4,6 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { crearGestion } from "./gestion.js?v=6";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -36,6 +37,8 @@ let productos = [];
 let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
+let usuario = { nombre: "", email: "" };
+const gestion = crearGestion({ db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -53,6 +56,7 @@ onAuthStateChanged(auth, async (user) => {
   let ok = false;
   try { ok = (await getDoc(doc(db, "permitidos", email))).exists(); } catch (e) { ok = false; }
   if (!ok) { $("deniedEmail").textContent = email; return show("vDenied"); }
+  usuario = { nombre: user.displayName || email.split("@")[0], email };
   $("meName").textContent = user.displayName || email.split("@")[0];
   $("meMail").textContent = email;
   $("meAv").innerHTML = user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : esc((user.displayName || email)[0].toUpperCase());
@@ -63,9 +67,10 @@ onAuthStateChanged(auth, async (user) => {
 function start() {
   unsub.push(onSnapshot(query(collection(db, "productos"), orderBy("nombre")), (snap) => {
     productos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    drawCats(); draw(); drawSync();
+    drawCats(); draw(); drawSync(); gestion.pintar();
   }, (e) => toast("No se pudieron leer los productos: " + e.code)));
   unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); }));
+  gestion.suscribir(unsub);
 }
 
 /* ---------- dibujo ---------- */
@@ -207,7 +212,7 @@ $("navSync").onclick = (e) => { e.preventDefault(); subirWeb(); };
 $("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
 $("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
 document.querySelectorAll("[data-soon]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); toast("Esta sección se arma en los próximos pasos"); }));
-$("saleBtn").onclick = () => toast("El panel de venta rápida se arma en el próximo paso");
+$("saleBtn").onclick = () => { location.hash = "venta"; };
 
 /* ---------- buscador Ctrl+K ---------- */
 let kSel = 0, kList = [];
@@ -222,7 +227,7 @@ function kOpen() { $("kov").classList.add("open"); $("kq").value = ""; kSel = 0;
 function kClose() { $("kov").classList.remove("open"); $("openK").focus(); }
 function kGo(x) {
   if (!x) return;
-  $("kov").classList.remove("open");
+  $("kov").classList.remove("open"); gestion.irInventario();
   S.cat = "Todas"; S.est = "all"; S.closed.delete(x.p.id); $("est").value = "all"; drawCats(); draw();
   const r = document.getElementById("r-" + x.k);
   if (r) { r.scrollIntoView({ block: "center" }); r.classList.remove("fl"); void r.offsetWidth; r.classList.add("fl"); r.querySelector("input")?.focus(); }
@@ -259,7 +264,7 @@ function openEditor(p) {
   }
   $("pTitle").textContent = nuevo ? "Nuevo producto" : "Editar producto";
   $("fNombre").value = p?.nombre || ""; $("fCat").value = p?.categoria || (S.cat !== "Todas" ? S.cat : "");
-  $("fPrecio").value = p?.precio ?? ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
+  $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
   drawVars(); drawFrame();
   $("dov").classList.add("open"); $("fNombre").focus();
@@ -379,7 +384,7 @@ $("pForm").addEventListener("submit", async (e) => {
     }
     const cod = $("fCod").value.trim().toUpperCase();
     const data = {
-      nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0),
+      nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0), costo: Math.max(0, +$("fCosto").value || 0),
       minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen,
       variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
       pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
