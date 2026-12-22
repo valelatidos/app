@@ -1,0 +1,413 @@
+// Vale Latidos — App de gestión (inventario)
+// Firebase: Authentication (Google) y Firestore (datos y fotos). Todo dentro del plan gratuito Spark.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const db = getFirestore(fb);
+
+/* ---------- utilidades ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (n) => "$ " + Math.round(+n || 0).toLocaleString("es-AR");
+const rid = () => Math.random().toString(36).slice(2, 8);
+const show = (id) => ["vLoading", "vLogin", "vDenied", "vApp"].forEach((v) => ($(v).hidden = v !== id));
+let tt;
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2600); }
+const lvl = (q, p) => (q <= 0 ? "bad" : q <= 2 || q < (p.minimo ?? 0) ? "warn" : "ok");
+const LBL = { ok: "", warn: "Bajo", bad: "Agotado" };
+const posStyle = (im) => { const x = im?.x ?? 50, y = im?.y ?? 50, z = im?.z ?? 1; return `object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%`; };
+const okImg = (s) => typeof s === "string" && s.startsWith("data:image/");
+const thumb = (p) => okImg(p.imagen?.thumb)
+  ? `<div class="ph-box"><img src="${p.imagen.thumb}" alt="" loading="lazy" style="${posStyle(p.imagen)}"></div>`
+  : `<div class="ph-box"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 7"/></svg></div>`;
+
+/* ---------- estado ---------- */
+let productos = [];
+let ultimaSubida = null;
+const S = { cat: "Todas", est: "all", closed: new Set() };
+let unsub = [];
+
+/* ---------- ingreso ---------- */
+$("btnLogin").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $("loginErr").textContent = e.code === "auth/unauthorized-domain" ? "Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados)." : "No se pudo ingresar. Probá de nuevo."; }
+};
+$("btnOut").onclick = $("btnOut2").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async (user) => {
+  unsub.forEach((u) => u()); unsub = [];
+  if (!user) return show("vLogin");
+  show("vLoading");
+  const email = (user.email || "").toLowerCase();
+  let ok = false;
+  try { ok = (await getDoc(doc(db, "permitidos", email))).exists(); } catch (e) { ok = false; }
+  if (!ok) { $("deniedEmail").textContent = email; return show("vDenied"); }
+  $("meName").textContent = user.displayName || email.split("@")[0];
+  $("meMail").textContent = email;
+  $("meAv").innerHTML = user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : esc((user.displayName || email)[0].toUpperCase());
+  show("vApp");
+  start();
+});
+
+function start() {
+  unsub.push(onSnapshot(query(collection(db, "productos"), orderBy("nombre")), (snap) => {
+    productos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    drawCats(); draw(); drawSync();
+  }, (e) => toast("No se pudieron leer los productos: " + e.code)));
+  unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); }));
+}
+
+/* ---------- dibujo ---------- */
+function cats() { return [...new Set(productos.map((p) => p.categoria || "Sin categoría"))].sort((a, b) => a.localeCompare(b, "es")); }
+function drawCats() {
+  const list = ["Todas", ...cats()];
+  if (!list.includes(S.cat)) S.cat = "Todas";
+  $("cats").innerHTML = list.map((c) => {
+    const n = c === "Todas" ? productos.length : productos.filter((p) => (p.categoria || "Sin categoría") === c).length;
+    return `<button class="chip" aria-pressed="${S.cat === c}" data-c="${esc(c)}">${esc(c)}<span class="c">${n}</span></button>`;
+  }).join("");
+  $("catList").innerHTML = cats().map((c) => `<option value="${esc(c)}">`).join("");
+}
+
+function draw() {
+  let html = "", shown = 0, vars = 0;
+  for (const p of productos) {
+    if (S.cat !== "Todas" && (p.categoria || "Sin categoría") !== S.cat) continue;
+    const vs = (p.variantes || []).filter((v) => S.est === "all" || lvl(v.stock, p) === S.est);
+    if (!vs.length && S.est !== "all") continue;
+    shown++; vars += vs.length;
+    const open = !S.closed.has(p.id);
+    const tot = (p.variantes || []).reduce((a, v) => a + (+v.stock || 0), 0);
+    const nv = (p.variantes || []).length;
+    html += `<tr class="g" data-open="${open}"><td><button class="gt" data-g="${p.id}" aria-expanded="${open}"><span class="car">▾</span>${esc(p.nombre)} <span class="muted" style="font-weight:500">· ${nv} variante${nv === 1 ? "" : "s"}</span></button></td><td class="hc"></td><td class="hc"></td><td><span class="num muted">${tot} u.</span></td><td><button class="edit" data-e="${p.id}">Editar</button></td></tr>`;
+    if (!open) continue;
+    for (const v of vs) {
+      const k = p.id + "|" + v.id, l = lvl(v.stock, p);
+      html += `<tr class="v" id="r-${esc(k)}"><td><div class="p">${thumb(p)}<div><b><span class="pn">${esc(p.nombre)} · </span>${esc(v.nombre)}</b><small class="num" style="font-weight:400">${esc(v.sku || "—")}<span class="mp"> · ${money(p.precio)}</span></small></div></div></td>
+      <td class="hc">${esc(p.categoria || "—")}</td><td class="ra num hc">${money(p.precio)}</td>
+      <td><div class="stk s-${l}"><button data-d="-1" data-k="${esc(k)}" aria-label="Restar uno a ${esc(v.nombre)}">−</button><input type="number" min="0" value="${+v.stock || 0}" data-k="${esc(k)}" aria-label="Stock de ${esc(p.nombre)} ${esc(v.nombre)}"><button data-d="1" data-k="${esc(k)}" aria-label="Sumar uno a ${esc(v.nombre)}">+</button><span class="lv">${LBL[l]}</span></div></td>
+      <td><div class="swl"><button class="sw" role="switch" aria-checked="${!!v.web}" data-w="${esc(k)}" aria-label="Mostrar ${esc(v.nombre)} en la web"></button><span class="wt">${v.web ? "Visible" : "Oculto"}</span></div></td></tr>`;
+    }
+  }
+  $("rows").innerHTML = html;
+  const none = productos.length === 0;
+  $("empty").hidden = shown > 0;
+  $("emptyTxt").textContent = none ? "No hay productos todavía." : "No hay productos con esos filtros.";
+  $("emptyNew").hidden = $("seedBtn").hidden = !none;
+  $("cnt").textContent = `${shown} productos · ${vars} variantes`;
+
+  let low = 0, out = 0, units = 0, nv = 0, web = 0;
+  productos.forEach((p) => (p.variantes || []).forEach((v) => { units += +v.stock || 0; nv++; if (v.web) web++; const l = lvl(v.stock, p); if (l === "warn") low++; if (l === "bad") out++; }));
+  $("kProd").textContent = productos.length; $("kProdS").textContent = `${nv} variantes en ${cats().length} categorías`;
+  $("kUni").textContent = units.toLocaleString("es-AR"); $("kLow").textContent = low; $("kOut").textContent = out;
+  $("kWeb").textContent = `${web} variantes visibles en la web`;
+  $("sub").textContent = `${productos.length} productos · ${nv} variantes · ${units.toLocaleString("es-AR")} unidades`;
+  $("expAll").textContent = S.closed.size ? "Expandir todo" : "Contraer todo";
+}
+
+function hace(d) {
+  if (!d) return "nunca";
+  const s = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (s < 60) return "hace segundos";
+  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
+  return d.toLocaleDateString("es-AR");
+}
+function drawSync() {
+  const pend = productos.filter((p) => p.pendienteWeb).length;
+  $("syncBtn").classList.toggle("pend", pend > 0);
+  $("syncTxt").textContent = pend ? `${pend} cambio${pend === 1 ? "" : "s"} sin subir · Subir a la web` : `Web al día · ${hace(ultimaSubida)}`;
+}
+setInterval(drawSync, 30000);
+
+/* ---------- cambios de stock y visibilidad ---------- */
+async function cambiarVariante(k, fn) {
+  const [pid, vid] = k.split("|");
+  try {
+    await runTransaction(db, async (tx) => {
+      const r = doc(db, "productos", pid);
+      const d = await tx.get(r);
+      if (!d.exists()) throw new Error("no existe");
+      const vs = (d.data().variantes || []).map((v) => (v.id === vid ? fn({ ...v }) : v));
+      tx.update(r, { variantes: vs, pendienteWeb: true, actualizado: serverTimestamp() });
+    });
+    const row = document.getElementById("r-" + k);
+    if (row) { row.classList.remove("fl"); void row.offsetWidth; row.classList.add("fl"); }
+  } catch (e) { toast("No se pudo guardar el cambio. Revisá la conexión."); }
+}
+
+$("rows").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-d]");
+  if (d) return cambiarVariante(d.dataset.k, (v) => ({ ...v, stock: Math.max(0, (+v.stock || 0) + +d.dataset.d) }));
+  const w = e.target.closest("[data-w]");
+  if (w) { const on = w.getAttribute("aria-checked") !== "true"; toast(on ? "Se va a mostrar en la web al subir los cambios" : "Se va a ocultar de la web al subir los cambios"); return cambiarVariante(w.dataset.w, (v) => ({ ...v, web: on })); }
+  const g = e.target.closest("[data-g]");
+  if (g) { const id = g.dataset.g; S.closed.has(id) ? S.closed.delete(id) : S.closed.add(id); draw(); document.querySelector(`[data-g="${CSS.escape(id)}"]`)?.focus(); return; }
+  const ed = e.target.closest("[data-e]");
+  if (ed) openEditor(productos.find((p) => p.id === ed.dataset.e));
+});
+$("rows").addEventListener("change", (e) => {
+  const i = e.target.closest("input[data-k]");
+  if (i) { const q = Math.max(0, Math.floor(+i.value || 0)); cambiarVariante(i.dataset.k, (v) => ({ ...v, stock: q })); toast(`Stock actualizado: ${q} u.`); }
+});
+$("rows").addEventListener("keydown", (e) => { const i = e.target.closest("input[data-k]"); if (i && e.key === "Enter") i.blur(); });
+
+$("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; drawCats(); draw(); });
+$("est").addEventListener("change", (e) => { S.est = e.target.value; draw(); });
+$("expAll").addEventListener("click", () => { if (S.closed.size) S.closed.clear(); else productos.forEach((p) => S.closed.add(p.id)); draw(); });
+
+/* ---------- subir a la web ---------- */
+// Copia a la colección pública "catalogo" solo lo que la web necesita
+// (nombre, categoría, precio, foto y variantes visibles con su stock). Nunca costos.
+async function subirWeb() {
+  const btn = $("syncBtn");
+  if (btn.disabled) return;
+  btn.disabled = true; $("syncTxt").textContent = "Subiendo a la web…";
+  try {
+    const ops = [];
+    for (const p of productos) {
+      const vis = (p.variantes || []).filter((v) => v.web).map((v) => ({ id: v.id, nombre: v.nombre, sku: v.sku || "", stock: +v.stock || 0 }));
+      const cref = doc(db, "catalogo", p.id);
+      if (vis.length) ops.push((b) => b.set(cref, {
+        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0,
+        // La foto grande está en fotos/{id}; acá va la miniatura y cómo está acomodada.
+        imagen: okImg(p.imagen?.thumb) ? { thumb: p.imagen.thumb, x: p.imagen.x ?? 50, y: p.imagen.y ?? 50, z: p.imagen.z ?? 1 } : null,
+        variantes: vis, hayStock: vis.some((v) => v.stock > 0), actualizado: serverTimestamp()
+      }));
+      else ops.push((b) => b.delete(cref));
+      if (p.pendienteWeb) ops.push((b) => b.update(doc(db, "productos", p.id), { pendienteWeb: false }));
+    }
+    ops.push((b) => b.set(doc(db, "config", "web"), { ultimaSubida: serverTimestamp() }, { merge: true }));
+    for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i, i + 400).forEach((f) => f(b)); await b.commit(); }
+    toast("Stock subido a la web");
+  } catch (e) { toast("No se pudo subir a la web: " + (e.code || e.message)); }
+  btn.disabled = false; drawSync();
+}
+$("syncBtn").onclick = subirWeb;
+$("navSync").onclick = (e) => { e.preventDefault(); subirWeb(); };
+
+/* ---------- menú en celular y secciones que vienen ---------- */
+$("menuBtn").onclick = () => { $("side").classList.add("open"); $("scrim").classList.add("open"); };
+$("scrim").onclick = () => { $("side").classList.remove("open"); $("scrim").classList.remove("open"); };
+document.querySelectorAll("[data-soon]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); toast("Esta sección se arma en los próximos pasos"); }));
+$("saleBtn").onclick = () => toast("El panel de venta rápida se arma en el próximo paso");
+
+/* ---------- buscador Ctrl+K ---------- */
+let kSel = 0, kList = [];
+function kAll() { const a = []; productos.forEach((p) => (p.variantes || []).forEach((v) => a.push({ k: p.id + "|" + v.id, p, v, t: `${p.nombre} ${v.nombre} ${p.categoria} ${v.sku}`.toLowerCase() }))); return a; }
+function kDraw() {
+  const q = $("kq").value.trim().toLowerCase();
+  kList = (q ? kAll().filter((x) => q.split(/\s+/).every((w) => x.t.includes(w))) : kAll()).slice(0, 8);
+  kSel = Math.min(kSel, Math.max(0, kList.length - 1));
+  $("kres").innerHTML = kList.length ? kList.map((x, i) => `<button role="option" aria-selected="${i === kSel}" data-i="${i}">${thumb(x.p)}<span><b style="font-weight:500">${esc(x.p.nombre)} · ${esc(x.v.nombre)}</b><br><span class="num muted" style="font-size:12px;font-weight:400">${esc(x.v.sku || "—")}</span></span><span class="m num">${+x.v.stock || 0} u.</span></button>`).join("") : '<div class="empty">Sin resultados</div>';
+}
+function kOpen() { $("kov").classList.add("open"); $("kq").value = ""; kSel = 0; kDraw(); $("kq").focus(); }
+function kClose() { $("kov").classList.remove("open"); $("openK").focus(); }
+function kGo(x) {
+  if (!x) return;
+  $("kov").classList.remove("open");
+  S.cat = "Todas"; S.est = "all"; S.closed.delete(x.p.id); $("est").value = "all"; drawCats(); draw();
+  const r = document.getElementById("r-" + x.k);
+  if (r) { r.scrollIntoView({ block: "center" }); r.classList.remove("fl"); void r.offsetWidth; r.classList.add("fl"); r.querySelector("input")?.focus(); }
+}
+$("openK").onclick = kOpen;
+$("kq").addEventListener("input", () => { kSel = 0; kDraw(); });
+$("kq").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { kSel = Math.min(kSel + 1, kList.length - 1); kDraw(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { kSel = Math.max(kSel - 1, 0); kDraw(); e.preventDefault(); }
+  else if (e.key === "Enter") kGo(kList[kSel]);
+  else if (e.key === "Escape") kClose();
+});
+$("kres").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) kGo(kList[+b.dataset.i]); });
+$("kov").addEventListener("click", (e) => { if (e.target.id === "kov") kClose(); });
+addEventListener("keydown", (e) => {
+  if ($("vApp").hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("kov").classList.contains("open") ? kClose() : kOpen(); }
+  if (e.key === "Escape" && $("dov").classList.contains("open")) closeEditor();
+});
+
+/* ---------- editor de producto ---------- */
+let ed = null; // { id, nuevo, variantes, img:{thumb,x,y,z}, full, nueva:{full,thumb}|null, quitar }
+
+function openEditor(p) {
+  const nuevo = !p;
+  ed = {
+    id: p?.id || doc(collection(db, "productos")).id, nuevo,
+    variantes: (p?.variantes || [{ id: rid(), nombre: "Único", sku: "", stock: 0, web: true }]).map((v) => ({ ...v })),
+    img: p?.imagen ? { ...p.imagen } : null, full: null, nueva: null, quitar: false
+  };
+  if (p?.imagen) {
+    const id = p.id;
+    getDoc(doc(db, "fotos", id)).then((d) => { if (ed?.id === id) { ed.full = d.data()?.data || null; drawFrame(); } }).catch(() => {});
+  }
+  $("pTitle").textContent = nuevo ? "Nuevo producto" : "Editar producto";
+  $("fNombre").value = p?.nombre || ""; $("fCat").value = p?.categoria || (S.cat !== "Todas" ? S.cat : "");
+  $("fPrecio").value = p?.precio ?? ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
+  $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
+  drawVars(); drawFrame();
+  $("dov").classList.add("open"); $("fNombre").focus();
+}
+function closeEditor() { ed = null; $("dov").classList.remove("open"); }
+$("pClose").onclick = $("pCancel").onclick = closeEditor;
+$("dov").addEventListener("click", (e) => { if (e.target.id === "dov") closeEditor(); });
+$("newBtn").onclick = $("emptyNew").onclick = () => openEditor(null);
+
+function drawVars() {
+  $("vars").innerHTML = `<div class="vr hd"><span>Variante</span><span class="sku">SKU</span><span style="text-align:center">Stock</span><span>Web</span><span></span></div>` +
+    ed.variantes.map((v, i) => `<div class="vr" data-i="${i}">
+      <input class="in" data-f="nombre" value="${esc(v.nombre)}" placeholder="Ej.: Rayas azul" aria-label="Nombre de la variante">
+      <input class="in num sku" data-f="sku" value="${esc(v.sku || "")}" placeholder="${esc(skuSug(i))}" aria-label="SKU">
+      <input class="in num" data-f="stock" type="number" min="0" value="${+v.stock || 0}" aria-label="Stock">
+      <button type="button" class="sw" role="switch" aria-checked="${!!v.web}" data-f="web" aria-label="Mostrar en la web"></button>
+      <button type="button" class="x" data-rm="${i}" aria-label="Quitar variante" ${ed.variantes.length < 2 ? "disabled" : ""}>×</button></div>`).join("");
+}
+function skuSug(i) { const base = ($("fCod").value || "").trim().toUpperCase(); return base ? `${base}-${String(i + 1).padStart(2, "0")}` : "Opcional"; }
+$("vars").addEventListener("input", (e) => {
+  const row = e.target.closest("[data-i]"), f = e.target.dataset.f; if (!row || !f) return;
+  const v = ed.variantes[+row.dataset.i];
+  v[f] = f === "stock" ? Math.max(0, Math.floor(+e.target.value || 0)) : e.target.value;
+});
+$("vars").addEventListener("click", (e) => {
+  const sw = e.target.closest('[data-f="web"]');
+  if (sw) { const v = ed.variantes[+sw.closest("[data-i]").dataset.i]; v.web = !v.web; sw.setAttribute("aria-checked", v.web); return; }
+  const rm = e.target.closest("[data-rm]");
+  if (rm && ed.variantes.length > 1) { ed.variantes.splice(+rm.dataset.rm, 1); drawVars(); }
+});
+$("addVar").onclick = () => { ed.variantes.push({ id: rid(), nombre: "", sku: "", stock: 0, web: true }); drawVars(); $("vars").querySelector(".vr:last-child input")?.focus(); };
+$("fCod").addEventListener("input", () => drawVars());
+
+/* --- foto: elegir, achicar, mover y hacer zoom --- */
+function drawFrame() {
+  const src = ed.nueva?.full || (!ed.quitar && (ed.full || ed.img?.thumb));
+  const has = !!src;
+  $("frameImg").hidden = !has; $("frameEmpty").hidden = has; $("frameHint").hidden = !has;
+  $("zoomWrap").hidden = !has; $("photoBtns").hidden = !has;
+  $("pickBtn").textContent = has ? "Cambiar foto" : "Elegir foto";
+  if (has) {
+    if ($("frameImg").getAttribute("src") !== src) $("frameImg").src = src;
+    $("frameImg").style.cssText = posStyle(ed.img);
+    $("zoom").value = ed.img?.z ?? 1;
+  }
+}
+$("pickBtn").onclick = () => $("fileIn").click();
+$("fileIn").onchange = async (e) => {
+  const f = e.target.files?.[0]; e.target.value = "";
+  if (!f) return;
+  if (!f.type.startsWith("image/")) return toast("El archivo tiene que ser una imagen");
+  try {
+    const bmp = await createImageBitmap(f);
+    ed.nueva = { full: aJpeg(bmp, 1000, 650000), thumb: aJpeg(bmp, 160, 12000) };
+    ed.quitar = false;
+    ed.img = { ...(ed.img || {}), x: 50, y: 50, z: 1 };
+    drawFrame();
+  } catch (err) { toast("No se pudo leer la foto. Probá con otra (JPG o PNG)."); }
+};
+// Achica la foto y la pasa a JPEG en texto (data URL), bajando la calidad hasta que entre en el límite.
+// Firestore acepta hasta 1 MB por documento: la foto grande queda en ~650 KB como máximo.
+function aJpeg(bmp, max, limite) {
+  let lado = max, q = 0.85, url = "";
+  for (let i = 0; i < 12; i++) {
+    const s = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    url = c.toDataURL("image/jpeg", q);
+    if (url.length <= limite) break;
+    if (q > 0.55) q -= 0.1; else lado = Math.round(lado * 0.85);
+  }
+  return url;
+}
+$("zoom").oninput = (e) => { if (!ed?.img) return; ed.img.z = +e.target.value; drawFrame(); };
+$("centerBtn").onclick = () => { ed.img = { ...(ed.img || {}), x: 50, y: 50, z: 1 }; drawFrame(); };
+$("rmPhoto").onclick = () => { ed.nueva = null; ed.full = null; ed.quitar = true; drawFrame(); };
+(() => {
+  const fr = $("frame"); let start = null;
+  const clamp = (n) => Math.max(0, Math.min(100, n));
+  fr.addEventListener("pointerdown", (e) => {
+    if ($("frameImg").hidden) return;
+    start = { x: e.clientX, y: e.clientY, ix: ed.img.x ?? 50, iy: ed.img.y ?? 50 };
+    fr.setPointerCapture(e.pointerId); fr.classList.add("drag");
+  });
+  fr.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const k = 140 / fr.clientWidth / Math.max(1, ed.img.z ?? 1) ** 0.5;
+    ed.img.x = clamp(start.ix - (e.clientX - start.x) * k);
+    ed.img.y = clamp(start.iy - (e.clientY - start.y) * k);
+    $("frameImg").style.cssText = posStyle(ed.img);
+  });
+  const end = () => { start = null; fr.classList.remove("drag"); };
+  fr.addEventListener("pointerup", end); fr.addEventListener("pointercancel", end);
+  fr.addEventListener("keydown", (e) => {
+    if ($("frameImg").hidden) return;
+    const d = { ArrowLeft: [4, 0], ArrowRight: [-4, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key];
+    if (!d) return; e.preventDefault();
+    ed.img.x = clamp((ed.img.x ?? 50) + d[0]); ed.img.y = clamp((ed.img.y ?? 50) + d[1]); drawFrame();
+  });
+})();
+
+/* --- guardar / eliminar --- */
+$("pForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nombre = $("fNombre").value.trim();
+  if (!nombre) { $("pErr").textContent = "Poné un nombre al producto."; return $("fNombre").focus(); }
+  if (ed.variantes.some((v) => !String(v.nombre).trim())) { $("pErr").textContent = "Cada variante necesita un nombre (por ejemplo \"Único\" o \"Rayas azul\")."; return; }
+  $("pSave").disabled = true; $("pSave").textContent = "Guardando…"; $("pErr").textContent = "";
+  try {
+    const pos = { x: ed.img?.x ?? 50, y: ed.img?.y ?? 50, z: ed.img?.z ?? 1 };
+    let imagen = ed.quitar ? null : (okImg(ed.img?.thumb) ? { thumb: ed.img.thumb, ...pos } : null);
+    if (ed.nueva) {
+      await setDoc(doc(db, "fotos", ed.id), { data: ed.nueva.full, actualizado: serverTimestamp() });
+      imagen = { thumb: ed.nueva.thumb, ...pos };
+    } else if (ed.quitar) {
+      await deleteDoc(doc(db, "fotos", ed.id)).catch(() => {});
+    }
+    const cod = $("fCod").value.trim().toUpperCase();
+    const data = {
+      nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0),
+      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen,
+      variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
+      pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
+    };
+    await setDoc(doc(db, "productos", ed.id), data, { merge: true });
+    toast(ed.nuevo ? "Producto creado" : "Cambios guardados");
+    closeEditor();
+  } catch (err) {
+    $("pErr").textContent = "No se pudo guardar: " + (err.code || err.message);
+  }
+  $("pSave").disabled = false; $("pSave").textContent = "Guardar";
+});
+
+$("pDel").onclick = async () => {
+  const p = productos.find((x) => x.id === ed.id);
+  if (!p || !confirm(`¿Eliminar "${p.nombre}"? También se quita de la web. No se puede deshacer.`)) return;
+  try {
+    await deleteDoc(doc(db, "productos", p.id));
+    await deleteDoc(doc(db, "catalogo", p.id)).catch(() => {});
+    await deleteDoc(doc(db, "fotos", p.id)).catch(() => {});
+    toast("Producto eliminado"); closeEditor();
+  } catch (err) { $("pErr").textContent = "No se pudo eliminar: " + (err.code || err.message); }
+};
+
+/* ---------- productos de ejemplo (solo si está vacío) ---------- */
+$("seedBtn").onclick = async () => {
+  const ej = [
+    ["Medias soquete", "Medias", 3200, 6, "MED-040", [["Corazones · T1", 24], ["Corazones · T2", 2], ["Rayas · T2", 18], ["Lisas negras · T3", 0]]],
+    ["Neceser impermeable", "Neceseres", 14000, 3, "NEC-021", [["Rayas azul", 3], ["Hojas verdes", 0], ["Rosa liso", 7]]],
+    ["Individual 2 en 1", "Individuales", 7000, 4, "IND-003", [["Rayas pastel", 14], ["Hojas", 4]]],
+    ["Cuellito polar", "Cuellitos", 6000, 4, "CUE-005", [["Estrellas", 2], ["Corazones", 11]]]
+  ];
+  $("seedBtn").disabled = true;
+  try {
+    const b = writeBatch(db);
+    ej.forEach(([nombre, categoria, precio, minimo, codigo, vs]) => b.set(doc(collection(db, "productos")), {
+      nombre, categoria, precio, minimo, codigo, imagen: null, pendienteWeb: true, creado: serverTimestamp(), actualizado: serverTimestamp(),
+      variantes: vs.map(([n, s], i) => ({ id: rid(), nombre: n, sku: `${codigo}-${String(i + 1).padStart(2, "0")}`, stock: s, web: true }))
+    }));
+    await b.commit(); toast("Productos de ejemplo cargados. Podés editarlos o borrarlos.");
+  } catch (e) { toast("No se pudieron cargar: " + e.code); }
+  $("seedBtn").disabled = false;
+};

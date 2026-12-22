@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Solo entran las personas cuyo email está en la colección "permitidos".
+    // Esa lista se maneja únicamente desde Firebase Console.
+    function permitido() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/permitidos/$(request.auth.token.email));
+    }
+
+    // Cada persona puede leer SOLO su propio documento (para saber si tiene acceso).
+    match /permitidos/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    // Inventario privado: productos, costos, stock.
+    match /productos/{id} {
+      allow read, write: if permitido();
+    }
+
+    // Datos de configuración de la app (por ejemplo, la última subida a la web).
+    match /config/{id} {
+      allow read, write: if permitido();
+    }
+
+    // Fotos de productos (guardadas como texto, una por producto).
+    // Las ve cualquiera porque la web las necesita; solo la app las puede cambiar.
+    match /fotos/{id} {
+      allow read: if true;
+      allow delete: if permitido();
+      allow create, update: if permitido()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000;
+    }
+
+    // Catálogo público que va a leer la página web: cualquiera lo puede ver,
+    // pero solo la app (usuarios permitidos) lo puede modificar.
+    match /catalogo/{id} {
+      allow read: if true;
+      allow write: if permitido();
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
