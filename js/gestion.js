@@ -8,9 +8,9 @@ const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
 const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ getRecPct, precioRec, linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
+export function crearGestion({ recuadrosVenta, getRecPct, precioRec, linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
   let ventas = [], error = "", ruta = "resumen", carga = false;
-  const V = () => ({ items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
+  const V = () => ({ cat: null, items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
   const F = { resumen: "30", ventas: "mes", costos: "mes", cliente: "" };
   const repo = new Map();
@@ -67,15 +67,19 @@ export function crearGestion({ getRecPct, precioRec, linkMay, db, getProductos, 
   const vacio = (t, btn = "") => `<div class="tw"><div class="empty"><span>${t}</span>${btn}</div></div>`;
   const tabsFin = () => `<div class="chips" role="group" aria-label="Finanzas">${FINANZAS.map((r) => `<a class="chip" href="#${r}" ${r === ruta ? 'aria-current="page"' : ""}>${TITULOS[r]}</a>`).join("")}</div>`;
   // Lista de productos de Nueva venta: al buscar se redibuja solo esta parte.
+  // Nueva venta: primero las categorías; al elegir una (o al buscar) aparece la lista.
   function listaVenta() {
+      if (nv.cat === null && !nv.q.trim()) return `<p class="vc-tit">Elegí una categoría</p><div class="cat-tiles vcats">${recuadrosVenta()}</div>`;
+      const enCat = (p) => !nv.cat || nv.cat === "Todas" || ((p.categoria || "").trim() || "Sin categoría") === nv.cat;
+      const volver = nv.cat !== null ? `<div class="vc-bar"><button class="btn" data-a="vcat" data-v="">← Categorías</button><b>${esc(nv.cat === "Todas" ? "Todos los productos" : nv.cat)}</b></div>` : (nv.q.trim() ? `<div class="vc-bar"><span class="muted">Buscando en todas las categorías</span></div>` : "");
       const w = norm(nv.q).split(/\s+/).filter(Boolean), L = [];
-      for (const p of getProductos()) for (const v of p.variantes || []) {
+      for (const p of getProductos()) if (enCat(p)) for (const v of p.variantes || []) {
         const t = norm(`${p.nombre} ${v.nombre} ${p.categoria} ${v.sku}`);
         if (w.every((x) => t.includes(x))) L.push({ p, v });
       }
       L.sort((a, b) => (b.v.stock > 0) - (a.v.stock > 0));
       const enCarro = (p, v) => nv.items.find((i) => i.pid === p.id && i.vid === v.id)?.cantidad || 0;
-    return `<div class="tw lista">${L.slice(0, 40).map(({ p, v }) => {
+    return volver + `<div class="tw lista">${L.slice(0, 40).map(({ p, v }) => {
             const libre = (+v.stock || 0) - enCarro(p, v);
             return `<button class="item" data-a="sumar" data-v="${esc(p.id)}|${esc(v.id)}" ${libre <= 0 ? "disabled" : ""}>${thumb(p)}<span class="it"><b>${esc(p.nombre)}</b><small>${esc(v.nombre)} · ${libre > 0 ? plural(libre, "disponible") : enCarro(p, v) ? "ya agregaste todo" : "agotado"}</small></span><span class="num">${money(p.precio)}</span><span class="mas" aria-hidden="true">+</span></button>`;
           }).join("") || '<div class="empty">No hay productos con esa búsqueda.</div>'}</div>
@@ -523,6 +527,7 @@ export function crearGestion({ getRecPct, precioRec, linkMay, db, getProductos, 
 
   /* ---------- acciones ---------- */
   const ACC = {
+    vcat(c) { nv.cat = c === "" ? null : c; const l = $("vLista"); if (l) { l.innerHTML = listaVenta(); l.scrollIntoView({ block: "nearest" }); } },
     async usarRec(pid) {
       const p = prod(pid), r = precioRec(p?.costo); if (!p || !r) return;
       try { await updateDoc(doc(db, "productos", pid), { precio: r, pendienteWeb: true, actualizado: serverTimestamp() }); toast(`Precio de ${p.nombre}: ${money(r)}. Acordate de subir a la web.`); } catch (x) { falla(x, "cambiar el precio"); }

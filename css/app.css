@@ -386,3 +386,7 @@ tr.v td{background:var(--surface)}
 .gan-ed{display:block!important;font-size:13px;line-height:20px;padding:10px 12px}
 .gan-ed .gtx b{white-space:nowrap}
 .gan-ed .rec span{white-space:nowrap}
+.vc-tit{margin:14px 0 8px;font-weight:600;font-size:14px}
+.vcats{margin-top:4px}
+.vc-bar{display:flex;align-items:center;gap:12px;margin:12px 0 8px}
+.vc-bar .btn{height:34px}

@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=14";
+import { crearGestion } from "./gestion.js?v=15";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+const gestion = crearGestion({ recuadrosVenta: () => recuadrosVenta(), getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -98,11 +98,8 @@ let fotosCat = new Map();
 // Precio recomendado: costo + la ganancia recomendada (por defecto 120 %), redondeado para arriba a $100.
 let recPct = 120;
 const precioRec = (costo) => (+costo > 0 ? Math.ceil((+costo * (1 + recPct / 100)) / 100) * 100 : 0);
-function drawCats() {
-  const list = ["Todas", ...cats()];
-  if (!list.includes(S.cat)) S.cat = "Todas";
-  $("cats").innerHTML = list.map((c) => {
-    const n = c === "Todas" ? productos.length : productos.filter((p) => ((p.categoria || "").trim() || "Sin categoría") === c).length;
+// Foto de un recuadro de categoría (la usan el Inventario y Nueva venta).
+function imgCat(c) {
     const fotos4 = c === "Todas" ? cats().map(fotoCat).filter(Boolean).slice(0, 4) : [];
     if (fotos4.length < 4) fotos4.length = 0;
     const alt = c === "Todas" && fotos4.length ? null : fotoCat(c);
@@ -110,7 +107,19 @@ function drawCats() {
     const sl = c === "Todas" ? "todas" : slugCat(c);
     // Prioridad: foto elegida en la app > archivo en img/categorias > foto de un producto > inicial.
     const img = fotosCat.has(sl) ? `<img src="${fotosCat.get(sl).data}" alt="" style="${posStyle(fotosCat.get(sl))}">` : sl && !sinImgCat.has(sl) ? `<img src="img/categorias/${sl}.jpg" alt="" onerror="vlSinImg.add('${sl}');this.remove()">` : "";
-    return `<div class="ct"><button class="ct-main" aria-pressed="${S.cat === c}" data-c="${esc(c)}"><span class="ct-img">${resp}${img}</span><span class="ct-n">${esc(c)}</span><span class="ct-c">${n === 1 ? "1 producto" : n + " productos"}</span></button><button class="ct-cam" data-foto="${esc(c)}" aria-label="Foto de ${esc(c)}: elegir o acomodar" title="Elegir o acomodar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>`;
+    return `<span class="ct-img">${resp}${img}</span>`;
+}
+const nCat = (c) => (c === "Todas" ? productos.length : productos.filter((p) => ((p.categoria || "").trim() || "Sin categoría") === c).length);
+// Recuadros para Nueva venta: mismos que el Inventario, sin cámara.
+function recuadrosVenta() {
+  return ["Todas", ...cats()].map((c) => { const n = nCat(c); return `<div class="ct"><button class="ct-main" data-a="vcat" data-v="${esc(c)}">${imgCat(c)}<span class="ct-n">${esc(c)}</span><span class="ct-c">${n === 1 ? "1 producto" : n + " productos"}</span></button></div>`; }).join("");
+}
+function drawCats() {
+  const list = ["Todas", ...cats()];
+  if (!list.includes(S.cat)) S.cat = "Todas";
+  $("cats").innerHTML = list.map((c) => {
+    const n = nCat(c);
+    return `<div class="ct"><button class="ct-main" aria-pressed="${S.cat === c}" data-c="${esc(c)}">${imgCat(c)}<span class="ct-n">${esc(c)}</span><span class="ct-c">${n === 1 ? "1 producto" : n + " productos"}</span></button><button class="ct-cam" data-foto="${esc(c)}" aria-label="Foto de ${esc(c)}: elegir o acomodar" title="Elegir o acomodar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>`;
   }).join("");
   const slA = S.cat === "Todas" ? "todas" : slugCat(S.cat);
   $("catAct").innerHTML = (S.cat === "Todas" ? '<span class="muted">Todas las categorías</span>' : `<span class="muted">Categoría:</span> <b>${esc(S.cat)}</b> <button class="btn sm" data-c="Todas">Ver todas</button>`)
