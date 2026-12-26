@@ -390,3 +390,13 @@ tr.v td{background:var(--surface)}
 .vcats{margin-top:4px}
 .vc-bar{display:flex;align-items:center;gap:12px;margin:12px 0 8px}
 .vc-bar .btn{height:34px}
+.bloques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.bloque{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:2px}
+.bloque h3{margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.bloque .bs{margin:2px 0 8px;font-size:12.5px;color:var(--ink-2)}
+.bf{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
+.bf span{font-size:13.5px;color:var(--ink-2)}
+.bf b{font-size:18px;font-weight:600;white-space:nowrap}
+.bf b.ok{color:var(--ok)}.bf b.bad{color:var(--bad)}
+.bloque .bn{margin-top:6px;font-size:12px;color:var(--ink-2)}
+@media(max-width:900px){.bloques{grid-template-columns:1fr}}

@@ -259,28 +259,40 @@ export function crearGestion({ recuadrosVenta, getRecPct, precioRec, linkMay, db
     },
 
     costos() {
-      // Ganancia ideal: si el stock de hoy se vende todo a precio de lista (valor de stock − valor de costo).
-      // Ganancia real: lo que dejaron las ventas del período (lo cobrado de verdad − lo que costó).
-      const L = ventas.filter((v) => enPeriodo(v.fecha, F.costos));
+      // Tres bloques: total del stock (lo de hoy + lo ya vendido), stock actual y lo que se vendió en el período.
       const P = getProductos(), conS = P.filter((p) => uStock(p) > 0 && +p.costo), sinS = P.filter((p) => uStock(p) > 0 && !+p.costo).length;
-      const ideal = suma(conS, (p) => uStock(p) * ((+p.precio || 0) - (+p.costo || 0))), costoStock = suma(conS, (p) => uStock(p) * (+p.costo || 0));
-      const R = L.flatMap(renglones), rc = R.filter((r) => r.costo > 0), sinV = R.length - rc.length;
-      const cobrado = suma(rc, (r) => r.monto), costoV = suma(rc, (r) => r.costo), real = cobrado - costoV;
-      const lista = suma(rc, (r) => r.i.precio * r.i.cantidad), idealVend = lista - costoV, desc = lista - cobrado;
-      const pct = (g, b) => (b ? Math.round((g / b) * 100) + "% sobre el costo" : "");
-      return cab("Cuánto deja cada producto: lo que se podría ganar y lo que se ganó de verdad.", chipsPer("costos")) + tabsFin() + `
-      <section class="kpis">
-        ${kpi("Ganancia ideal", money(ideal), (sinS ? `Del stock de hoy · falta el costo de ${plural(sinS, "producto")}` : "Si se vende todo el stock a precio de lista") + (costoStock ? " · " + pct(ideal, costoStock) : ""), "ok")}
-        ${kpi("Ganancia real", R.length ? money(real) : "—", R.length ? "Lo cobrado menos lo que costó" + (costoV ? " · " + pct(real, costoV) : "") : "No hay ventas en este período", real < 0 ? "bad" : R.length ? "ok" : "")}
-        ${kpi("Descuentos y promociones", desc > 0 ? "− " + money(desc) : money(0), "Lo que se dejó de cobrar en el período", desc > 0 ? "bad" : "")}
-        ${kpi("Vendido", money(suma(L, (v) => v.total)), plural(L.length, "venta"))}
+      const costoStock = suma(conS, (p) => uStock(p) * (+p.costo || 0)), ventaStock = suma(P, (p) => uStock(p) * (+p.precio || 0));
+      const ganStock = suma(conS, (p) => uStock(p) * ((+p.precio || 0) - (+p.costo || 0)));
+      const vendido = (lista) => { const R = lista.flatMap(renglones), rc = R.filter((r) => r.costo > 0); return { R, sinCosto: R.length - rc.length, costo: suma(rc, (r) => r.costo), real: suma(R, (r) => r.monto), ideal: suma(R, (r) => r.i.precio * r.i.cantidad), ganReal: suma(rc, (r) => r.monto - r.costo) }; };
+      const per = vendido(ventas.filter((v) => enPeriodo(v.fecha, F.costos))), todo = vendido(ventas);
+      const desc = per.ideal - per.real, n = ventas.filter((v) => enPeriodo(v.fecha, F.costos)).length;
+      const fila = (l, v, cls = "") => `<div class="bf"><span>${l}</span><b class="num${cls}">${v}</b></div>`;
+      const nota = (t) => (t ? `<small class="bn">${t}</small>` : "");
+      const perTxt = { hoy: "de hoy", mes: "de este mes", todo: "desde el principio" }[F.costos] || "del período";
+      return cab("Cuánto vale el stock al costo, cuánto se vendería y cuánto se vendió.", chipsPer("costos")) + tabsFin() + `
+      <section class="bloques">
+        <div class="bloque">
+          <h3>Total del stock</h3><p class="bs">Lo que hay hoy más lo que ya se vendió</p>
+          ${fila("Precio de costo", money(costoStock + todo.costo))}
+          ${fila("Venta ideal", money(ventaStock + todo.ideal))}
+          ${nota((sinS || todo.sinCosto) ? "Faltan costos: el precio de costo está incompleto" : "")}
+        </div>
+        <div class="bloque">
+          <h3>Stock actual</h3><p class="bs">Lo que hay hoy para vender</p>
+          ${fila("Precio de costo", money(costoStock))}
+          ${fila("Venta ideal", money(ventaStock))}
+          ${fila("Ganancia ideal", money(ganStock), " ok")}
+          ${nota(sinS ? `Falta el costo de ${plural(sinS, "producto")}` : "")}
+        </div>
+        <div class="bloque">
+          <h3>Lo que se vendió</h3><p class="bs">${plural(n, "venta")} ${perTxt}</p>
+          ${fila("Precio de costo", money(per.costo))}
+          ${fila("Venta real", money(per.real))}
+          ${fila("Venta ideal", money(per.ideal))}
+          ${fila("Ganancia real", money(per.ganReal), per.ganReal < 0 ? " bad" : " ok")}
+          ${nota([desc > 0 ? `Descuentos y promociones: − ${money(desc)}` : "", per.sinCosto ? `${plural(per.sinCosto, "producto vendido", "productos vendidos")} sin costo` : ""].filter(Boolean).join(" · "))}
+        </div>
       </section>
-      ${R.length ? `<div class="tw compara"><h2>Lo vendido en el período: ideal contra real</h2>
-        <div class="cmp"><span>Ganancia ideal de lo vendido</span><b class="num">${money(idealVend)}</b><small>Si se hubiera cobrado todo a precio de lista</small></div>
-        <div class="cmp"><span>Descuentos y promociones</span><b class="num" style="color:var(--bad)">${desc > 0 ? "− " + money(desc) : money(0)}</b><small>Diferencia entre el precio de lista y lo cobrado</small></div>
-        <div class="cmp tot"><span>Ganancia real</span><b class="num" style="color:var(--${real < 0 ? "bad" : "ok"})">${money(real)}</b><small>Lo cobrado (${money(cobrado)}) menos lo que costó (${money(costoV)})</small></div>
-        ${sinV ? `<p class="note">No se cuentan ${plural(sinV, "producto vendido", "productos vendidos")} sin costo cargado.</p>` : ""}
-      </div>` : ""}
       ${P.length ? `<div class="rec-cfg"><label for="recPct"><b>Ganancia recomendada</b></label><input class="in num" id="recPct" type="number" min="1" step="1" inputmode="numeric" value="${getRecPct()}" aria-label="Porcentaje de ganancia recomendado"><span>% sobre el costo · el precio recomendado se redondea a $100 para arriba</span></div>
       <div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th>Costo por unidad</th><th class="ra hc">Precio</th><th class="ra">Ganancia</th><th class="ra">Precio recomendado</th></tr></thead><tbody>${P.map((p) => {
         const c = +p.costo || 0, g = (+p.precio || 0) - c, r = precioRec(c);
