@@ -73,7 +73,7 @@ function start() {
   unsub.push(onSnapshot(collection(db, "config"), (snap) => {
     fotosCat = new Map(snap.docs.filter((d) => d.id.startsWith("cat-") && /^data:image\/jpeg;base64,/.test(d.data()?.data || "")).map((d) => { const x = d.data(); return [d.id.slice(4), { data: x.data, x: x.x ?? 50, y: x.y ?? 50, z: x.z ?? 1 }]; }));
     const pr = snap.docs.find((d) => d.id === "precios")?.data();
-    recPct = pr && +pr.ganancia > 0 ? +pr.ganancia : 100;
+    recPct = pr && +pr.ganancia > 0 ? +pr.ganancia : 120;
     drawCats(); if (ed) verGan(); gestion.pintar();
   }, () => {}));
   unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); gestion.pintar(); }));
@@ -95,8 +95,8 @@ function fotoCat(c) {
 // Imágenes de categoría que todavía no se subieron (para no pedirlas de nuevo).
 const sinImgCat = (window.vlSinImg = new Set());
 let fotosCat = new Map();
-// Precio recomendado: costo + la ganancia recomendada (por defecto 100 %), redondeado para arriba a $100.
-let recPct = 100;
+// Precio recomendado: costo + la ganancia recomendada (por defecto 120 %), redondeado para arriba a $100.
+let recPct = 120;
 const precioRec = (costo) => (+costo > 0 ? Math.ceil((+costo * (1 + recPct / 100)) / 100) * 100 : 0);
 function drawCats() {
   const list = ["Todas", ...cats()];
