@@ -255,11 +255,28 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
     },
 
     costos() {
-      const L = ventas.filter((v) => enPeriodo(v.fecha, F.costos)), con = L.map((v) => [v, costoVenta(v)]).filter((x) => x[1] !== null);
-      const tot = suma(L, (v) => v.total), totCon = suma(con, ([v]) => v.total), costo = suma(con, (x) => x[1]), gan = totCon - costo, sin = L.length - con.length;
-      const P = getProductos();
-      return cab("Cuánto cuesta cada producto y cuánto les deja.", chipsPer("costos")) + tabsFin() + `
-      <section class="kpis">${kpi("Vendido", money(tot), plural(L.length, "venta"))}${kpi("Costo de lo vendido", money(costo), sin ? `Sin contar ${plural(sin, "venta")} sin costo` : "Lo que costó la mercadería")}${kpi("Ganancia", con.length || !L.length ? money(gan) : "—", con.length || !L.length ? "Vendido menos costo" : "Faltan cargar los costos", gan < 0 ? "bad" : con.length ? "ok" : "")}${kpi("Margen", totCon ? Math.round((gan / totCon) * 100) + "%" : "—", "De cada venta, lo que queda")}</section>
+      // Ganancia ideal: si el stock de hoy se vende todo a precio de lista (valor de stock − valor de costo).
+      // Ganancia real: lo que dejaron las ventas del período (lo cobrado de verdad − lo que costó).
+      const L = ventas.filter((v) => enPeriodo(v.fecha, F.costos));
+      const P = getProductos(), conS = P.filter((p) => uStock(p) > 0 && +p.costo), sinS = P.filter((p) => uStock(p) > 0 && !+p.costo).length;
+      const ideal = suma(conS, (p) => uStock(p) * ((+p.precio || 0) - (+p.costo || 0))), costoStock = suma(conS, (p) => uStock(p) * (+p.costo || 0));
+      const R = L.flatMap(renglones), rc = R.filter((r) => r.costo > 0), sinV = R.length - rc.length;
+      const cobrado = suma(rc, (r) => r.monto), costoV = suma(rc, (r) => r.costo), real = cobrado - costoV;
+      const lista = suma(rc, (r) => r.i.precio * r.i.cantidad), idealVend = lista - costoV, desc = lista - cobrado;
+      const pct = (g, b) => (b ? Math.round((g / b) * 100) + "% sobre el costo" : "");
+      return cab("Cuánto deja cada producto: lo que se podría ganar y lo que se ganó de verdad.", chipsPer("costos")) + tabsFin() + `
+      <section class="kpis">
+        ${kpi("Ganancia ideal", money(ideal), (sinS ? `Del stock de hoy · falta el costo de ${plural(sinS, "producto")}` : "Si se vende todo el stock a precio de lista") + (costoStock ? " · " + pct(ideal, costoStock) : ""), "ok")}
+        ${kpi("Ganancia real", R.length ? money(real) : "—", R.length ? "Lo cobrado menos lo que costó" + (costoV ? " · " + pct(real, costoV) : "") : "No hay ventas en este período", real < 0 ? "bad" : R.length ? "ok" : "")}
+        ${kpi("Descuentos y promociones", desc > 0 ? "− " + money(desc) : money(0), "Lo que se dejó de cobrar en el período", desc > 0 ? "bad" : "")}
+        ${kpi("Vendido", money(suma(L, (v) => v.total)), plural(L.length, "venta"))}
+      </section>
+      ${R.length ? `<div class="tw compara"><h2>Lo vendido en el período: ideal contra real</h2>
+        <div class="cmp"><span>Ganancia ideal de lo vendido</span><b class="num">${money(idealVend)}</b><small>Si se hubiera cobrado todo a precio de lista</small></div>
+        <div class="cmp"><span>Descuentos y promociones</span><b class="num" style="color:var(--bad)">${desc > 0 ? "− " + money(desc) : money(0)}</b><small>Diferencia entre el precio de lista y lo cobrado</small></div>
+        <div class="cmp tot"><span>Ganancia real</span><b class="num" style="color:var(--${real < 0 ? "bad" : "ok"})">${money(real)}</b><small>Lo cobrado (${money(cobrado)}) menos lo que costó (${money(costoV)})</small></div>
+        ${sinV ? `<p class="note">No se cuentan ${plural(sinV, "producto vendido", "productos vendidos")} sin costo cargado.</p>` : ""}
+      </div>` : ""}
       ${P.length ? `<div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th class="ra hc">Precio</th><th>Costo por unidad</th><th class="ra">Ganancia</th><th class="ra hc">Sobre el costo</th></tr></thead><tbody>${P.map((p) => {
         const c = +p.costo || 0, g = (+p.precio || 0) - c;
         return `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")}<span class="mp"> · ${money(p.precio)}</span>`)}</td><td class="ra num hc">${money(p.precio)}</td><td><input class="in num costo" id="co-${p.id}" data-costo="${p.id}" type="number" min="0" inputmode="numeric" value="${c || ""}" placeholder="Cargar" aria-label="Costo de ${esc(p.nombre)}"></td><td class="ra num"${c && g < 0 ? ' style="color:var(--bad)"' : ""}>${c ? money(g) : "—"}</td><td class="ra num hc">${c ? Math.round((g / c) * 100) + "%" : "—"}</td></tr>`;
@@ -267,37 +284,18 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
     },
 
     stock() {
-      // Valor de costo: lo que salió la mercadería. Valor de stock: a cuánto se vende.
-      // Ganancia ideal: la diferencia si se vende todo a precio de lista. Ganancia real: lo que dejaron las ventas hechas.
-      const P = getProductos().filter((p) => uStock(p) > 0), con = P.filter((p) => +p.costo), sin = P.length - con.length;
-      const vCosto = (p) => uStock(p) * (+p.costo || 0), vStock = (p) => uStock(p) * (+p.precio || 0), gIdeal = (p) => (+p.costo ? vStock(p) - vCosto(p) : 0);
-      const totCosto = suma(con, vCosto), totStock = suma(P, vStock), totIdeal = suma(con, gIdeal);
-      const R = ventas.flatMap(renglones), rc = R.filter((r) => r.costo > 0), sinCostoV = R.length - rc.length;
-      const cobrado = suma(rc, (r) => r.monto), costoV = suma(rc, (r) => r.costo), real = cobrado - costoV;
-      const lista = suma(rc, (r) => r.i.precio * r.i.cantidad), idealVend = lista - costoV, desc = lista - cobrado;
-      const pct = (g, base) => (base ? ` · ${Math.round((g / base) * 100)}% sobre el costo` : "");
-      const h = cab("Lo que salió la mercadería, a cuánto se vende y cuánto deja.") + tabsFin();
-      return h + `<section class="kpis">
-        ${kpi("Valor de costo", money(totCosto), sin ? `Lo que salió · falta el costo de ${plural(sin, "producto")}` : "Lo que salió realmente el stock de hoy")}
-        ${kpi("Valor de stock", money(totStock), "A precio de venta, con la ganancia")}
-        ${kpi("Ganancia ideal", money(totIdeal), "Si se vende todo a precio de lista" + pct(totIdeal, totCosto), "ok")}
-        ${kpi("Ganancia real", money(real), R.length ? `De lo ya vendido${pct(real, costoV)}` : "Todavía no hay ventas", real < 0 ? "bad" : "ok")}
-      </section>
-      ${R.length ? `<div class="tw compara"><h2>Lo vendido: ideal contra real</h2>
-        <div class="cmp"><span>Ganancia ideal de lo vendido</span><b class="num">${money(idealVend)}</b><small>Si se hubiera cobrado todo a precio de lista</small></div>
-        <div class="cmp"><span>Descuentos y promociones</span><b class="num" style="color:var(--bad)">${desc > 0 ? "− " + money(desc) : money(0)}</b><small>Diferencia entre precio de lista y lo cobrado</small></div>
-        <div class="cmp tot"><span>Ganancia real</span><b class="num" style="color:var(--${real < 0 ? "bad" : "ok"})">${money(real)}</b><small>Lo cobrado (${money(cobrado)}) menos lo que costó (${money(costoV)})</small></div>
-        ${sinCostoV ? `<p class="note">No se cuentan ${plural(sinCostoV, "producto vendido", "productos vendidos")} sin costo cargado.</p>` : ""}
-      </div>` : ""}
-      ${sin ? `<div class="aviso">Hay ${plural(sin, "producto")} con stock y sin costo: no entran en el valor de costo ni en la ganancia ideal. <a href="#costos">Cargar costos</a></div>` : ""}`
-        + (P.length ? `<div class="tw"><table aria-label="Valor por producto"><thead><tr><th>Producto</th><th class="ra">Unid.</th><th class="ra hc">Valor de costo</th><th class="ra">Valor de stock</th><th class="ra">Ganancia ideal</th></tr></thead><tbody>${[...P].sort((a, b) => vStock(b) - vStock(a)).map((p) => `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")} · ${money(p.precio)} c/u${+p.costo ? ` · costo ${money(p.costo)}` : ""}`)}</td><td class="ra num">${uStock(p)}</td><td class="ra num hc">${+p.costo ? money(vCosto(p)) : '<span class="muted">Sin costo</span>'}</td><td class="ra num">${money(vStock(p))}</td><td class="ra num" style="color:var(--ok)">${+p.costo ? money(gIdeal(p)) : "—"}</td></tr>`).join("")}</tbody></table></div>` : vacio("No hay productos con stock."));
+      // Valor del stock: a cuánto se vende todo lo que hay hoy (unidades × precio de venta).
+      const P = getProductos().filter((p) => uStock(p) > 0), val = (p) => uStock(p) * (+p.precio || 0), tot = suma(P, val);
+      return cab("A cuánto se vende todo lo que hay hoy, con la ganancia incluida.") + tabsFin() + `
+      <section class="kpis tres">${kpi("Valor del stock", money(tot), "Unidades × precio de venta")}${kpi("Unidades", suma(P, uStock).toLocaleString("es-AR"), "En stock hoy")}${kpi("Productos", P.length.toLocaleString("es-AR"), "Con al menos una unidad")}</section>`
+        + (P.length ? porCategoria(P, val, tot) + tablaValor(P, val, "Precio", (p) => p.precio, "Valor") : vacio("No hay productos con stock."));
     },
 
     invertido() {
-      const P = getProductos().filter((p) => uStock(p) > 0), con = P.filter((p) => +p.costo), val = (p) => uStock(p) * (+p.costo || 0), hoy = suma(con, val);
-      const cs = ventas.map(costoVenta), vend = suma(cs.filter((c) => c !== null), (c) => c), sinV = cs.filter((c) => c === null).length, sin = P.length - con.length;
-      return cab("La plata que pusieron en mercadería, según los costos cargados.") + tabsFin() + `
-      <section class="kpis tres">${kpi("Invertido en el stock de hoy", money(hoy), sin ? `Falta el costo de ${plural(sin, "producto")}` : "Unidades por su costo")}${kpi("Costo de lo ya vendido", money(vend), sinV ? `Sin contar ${plural(sinV, "venta")} sin costo` : "Desde la primera venta cargada")}${kpi("Total invertido", money(hoy + vend), "Stock de hoy más lo vendido")}</section>
+      // Valor invertido: lo que salió realmente la mercadería que hay hoy (unidades × costo).
+      const P = getProductos().filter((p) => uStock(p) > 0), con = P.filter((p) => +p.costo), val = (p) => uStock(p) * (+p.costo || 0), hoy = suma(con, val), sin = P.length - con.length;
+      return cab("Lo que salió realmente la mercadería que hay hoy.") + tabsFin() + `
+      <section class="kpis tres">${kpi("Valor invertido", money(hoy), "Unidades × costo")}${kpi("Unidades", suma(con, uStock).toLocaleString("es-AR"), plural(con.length, "producto") + " con costo")}${kpi("Sin costo", sin.toLocaleString("es-AR"), sin ? "No entran en el total" : "Todos tienen costo", sin ? "warn" : "ok")}</section>
       ${sin ? `<div class="aviso">Hay ${plural(sin, "producto")} con stock y sin costo, por eso el total está incompleto. <a href="#costos">Cargar costos</a></div>` : ""}` + (con.length ? porCategoria(con, val, hoy) + tablaValor(con, val, "Costo", (p) => p.costo, "Invertido") : vacio("Cargá el costo de los productos para ver cuánto hay invertido.", '<a class="btn pri" href="#costos">Cargar costos</a>'));
     }
   };
