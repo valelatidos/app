@@ -469,9 +469,9 @@ function precioDesdePct() { const c = +$("fCosto").value || 0, q = $("fPct").val
 function verGan() {
   if (document.activeElement !== $("fPct")) pctDesdePrecio();
   const c = +$("fCosto").value || 0, x = gan({ precio: $("fPrecio").value, costo: c }), el = $("fGan"), rec = precioRec(c);
-  el.className = "gan-ed" + (x ? (x.g < 0 ? " neg" : " pos") : "");
+  el.className = "gan-ed" + (x ? (x.g < 0 ? " g-neg" : " g-pos") : "");
   const txt = `<span class="gtx">${x ? `Ganancia por unidad: <b class="num">${money(x.g)}</b> · <b>${x.pct}%</b> sobre el costo` : "Cargá el costo y el precio (o el %) para ver la ganancia."}</span>`;
-  const recTxt = rec ? `<span class="rec">Precio recomendado: <b class="num">${money(rec)}</b> (${recPct}% de ganancia)${+$("fPrecio").value === rec ? " ✓" : ` <button type="button" class="btn sm" id="usarRec">Usar</button>`}</span>` : "";
+  const recTxt = rec ? `<span class="rec"><span>Precio recomendado: <b class="num">${money(rec)}</b> · ${recPct}% de ganancia</span>${+$("fPrecio").value === rec ? '<span class="muted">✓ Ya lo tiene</span>' : '<button type="button" class="btn sm" id="usarRec">Usar este precio</button>'}</span>` : "";
   el.innerHTML = txt + recTxt;
 }
 $("fPrecio").addEventListener("input", () => { ultimo = "precio"; verGan(); });
