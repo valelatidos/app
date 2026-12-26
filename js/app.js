@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=13";
+import { crearGestion } from "./gestion.js?v=14";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+const gestion = crearGestion({ getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -72,7 +72,9 @@ function start() {
   // Fotos de categorías elegidas desde la app (documentos config/cat-<nombre>).
   unsub.push(onSnapshot(collection(db, "config"), (snap) => {
     fotosCat = new Map(snap.docs.filter((d) => d.id.startsWith("cat-") && /^data:image\/jpeg;base64,/.test(d.data()?.data || "")).map((d) => { const x = d.data(); return [d.id.slice(4), { data: x.data, x: x.x ?? 50, y: x.y ?? 50, z: x.z ?? 1 }]; }));
-    drawCats();
+    const pr = snap.docs.find((d) => d.id === "precios")?.data();
+    recPct = pr && +pr.ganancia > 0 ? +pr.ganancia : 100;
+    drawCats(); if (ed) verGan(); gestion.pintar();
   }, () => {}));
   unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); gestion.pintar(); }));
   gestion.suscribir(unsub);
@@ -93,6 +95,9 @@ function fotoCat(c) {
 // Imágenes de categoría que todavía no se subieron (para no pedirlas de nuevo).
 const sinImgCat = (window.vlSinImg = new Set());
 let fotosCat = new Map();
+// Precio recomendado: costo + la ganancia recomendada (por defecto 100 %), redondeado para arriba a $100.
+let recPct = 100;
+const precioRec = (costo) => (+costo > 0 ? Math.ceil((+costo * (1 + recPct / 100)) / 100) * 100 : 0);
 function drawCats() {
   const list = ["Todas", ...cats()];
   if (!list.includes(S.cat)) S.cat = "Todas";
@@ -416,6 +421,7 @@ function openEditor(p) {
   $("pTitle").textContent = nuevo ? "Nuevo producto" : "Editar producto";
   $("fNombre").value = p?.nombre || ""; $("fCat").value = p?.categoria || (S.cat !== "Todas" ? S.cat : "");
   $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
+  ultimo = "precio"; $("fPct").value = "";
   ed.auto = nuevo ? { fMin: "3" } : {}; $("fAuto").hidden = true;
   $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
@@ -456,12 +462,22 @@ function autoCompletar() {
 }
 $("fCat").addEventListener("change", autoCompletar);
 $("fCat").addEventListener("input", () => { clearTimeout(ed?.tAuto); if (ed) ed.tAuto = setTimeout(autoCompletar, 400); });
+// Dos maneras de calcular: precio → % de ganancia, o % de ganancia → precio.
+let ultimo = "precio"; // qué escribió la persona por última vez: "precio" o "pct"
+function pctDesdePrecio() { const c = +$("fCosto").value || 0, p = +$("fPrecio").value || 0; $("fPct").value = c && p ? Math.round(((p - c) / c) * 100) : ""; }
+function precioDesdePct() { const c = +$("fCosto").value || 0, q = $("fPct").value; if (c && q !== "") $("fPrecio").value = Math.round(c * (1 + (+q || 0) / 100)); }
 function verGan() {
-  const x = gan({ precio: $("fPrecio").value, costo: $("fCosto").value }), el = $("fGan");
+  if (document.activeElement !== $("fPct")) pctDesdePrecio();
+  const c = +$("fCosto").value || 0, x = gan({ precio: $("fPrecio").value, costo: c }), el = $("fGan"), rec = precioRec(c);
   el.className = "gan-ed" + (x ? (x.g < 0 ? " neg" : " pos") : "");
-  el.innerHTML = x ? `Ganancia por unidad: <b class="num">${money(x.g)}</b> · <b>${x.pct}%</b> sobre el costo` : "Cargá el precio y el costo para ver la ganancia.";
+  const txt = `<span class="gtx">${x ? `Ganancia por unidad: <b class="num">${money(x.g)}</b> · <b>${x.pct}%</b> sobre el costo` : "Cargá el costo y el precio (o el %) para ver la ganancia."}</span>`;
+  const recTxt = rec ? `<span class="rec">Precio recomendado: <b class="num">${money(rec)}</b> (${recPct}% de ganancia)${+$("fPrecio").value === rec ? " ✓" : ` <button type="button" class="btn sm" id="usarRec">Usar</button>`}</span>` : "";
+  el.innerHTML = txt + recTxt;
 }
-$("fPrecio").addEventListener("input", verGan); $("fCosto").addEventListener("input", verGan);
+$("fPrecio").addEventListener("input", () => { ultimo = "precio"; verGan(); });
+$("fPct").addEventListener("input", () => { ultimo = "pct"; precioDesdePct(); verGan(); });
+$("fCosto").addEventListener("input", () => { if (ultimo === "pct" && $("fPct").value !== "") precioDesdePct(); verGan(); });
+$("fGan").addEventListener("click", (e) => { if (e.target.id !== "usarRec") return; $("fPrecio").value = precioRec($("fCosto").value); ultimo = "precio"; verGan(); });
 function probarLink() { const u = linkMay({ mayor: { link: $("fLinkMay").value } }); $("fLinkPrueba").hidden = !u; if (u) $("fLinkPrueba").href = u; }
 $("fLinkMay").addEventListener("input", probarLink);
 function closeEditor() { ed = null; $("dov").classList.remove("open"); }

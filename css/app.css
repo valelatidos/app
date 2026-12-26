@@ -375,3 +375,11 @@ tr.v td{background:var(--surface)}
 .cmp.tot span{font-size:15px}
 .cmp.tot b{font-size:20px}
 .compara .note{margin:8px 0 0;font-size:12px;color:var(--ink-2)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gan-ed .rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid rgb(0 0 0/.08);color:var(--ink)}
+.gan-ed .rec .btn{height:28px;padding:0 10px}
+.rec-cfg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;font-size:13px}
+.rec-cfg input{width:80px;height:34px}
+.usar{height:28px;padding:0 10px;margin-left:6px}
+.g3{align-items:end}
+.gan-ed .gtx{display:block}

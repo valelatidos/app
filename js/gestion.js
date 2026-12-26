@@ -8,7 +8,7 @@ const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
 const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
+export function crearGestion({ getRecPct, precioRec, linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
   let ventas = [], error = "", ruta = "resumen", carga = false;
   const V = () => ({ items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
@@ -277,9 +277,10 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
         <div class="cmp tot"><span>Ganancia real</span><b class="num" style="color:var(--${real < 0 ? "bad" : "ok"})">${money(real)}</b><small>Lo cobrado (${money(cobrado)}) menos lo que costó (${money(costoV)})</small></div>
         ${sinV ? `<p class="note">No se cuentan ${plural(sinV, "producto vendido", "productos vendidos")} sin costo cargado.</p>` : ""}
       </div>` : ""}
-      ${P.length ? `<div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th class="ra hc">Precio</th><th>Costo por unidad</th><th class="ra">Ganancia</th><th class="ra hc">Sobre el costo</th></tr></thead><tbody>${P.map((p) => {
-        const c = +p.costo || 0, g = (+p.precio || 0) - c;
-        return `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")}<span class="mp"> · ${money(p.precio)}</span>`)}</td><td class="ra num hc">${money(p.precio)}</td><td><input class="in num costo" id="co-${p.id}" data-costo="${p.id}" type="number" min="0" inputmode="numeric" value="${c || ""}" placeholder="Cargar" aria-label="Costo de ${esc(p.nombre)}"></td><td class="ra num"${c && g < 0 ? ' style="color:var(--bad)"' : ""}>${c ? money(g) : "—"}</td><td class="ra num hc">${c ? Math.round((g / c) * 100) + "%" : "—"}</td></tr>`;
+      ${P.length ? `<div class="rec-cfg"><label for="recPct"><b>Ganancia recomendada</b></label><input class="in num" id="recPct" type="number" min="1" step="1" inputmode="numeric" value="${getRecPct()}" aria-label="Porcentaje de ganancia recomendado"><span>% sobre el costo · el precio recomendado se redondea a $100 para arriba</span></div>
+      <div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th>Costo por unidad</th><th class="ra hc">Precio</th><th class="ra">Ganancia</th><th class="ra">Precio recomendado</th></tr></thead><tbody>${P.map((p) => {
+        const c = +p.costo || 0, g = (+p.precio || 0) - c, r = precioRec(c);
+        return `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")}<span class="mp"> · ${money(p.precio)}</span>`)}</td><td><input class="in num costo" id="co-${p.id}" data-costo="${p.id}" type="number" min="0" inputmode="numeric" value="${c || ""}" placeholder="Cargar" aria-label="Costo de ${esc(p.nombre)}"></td><td class="ra num hc">${money(p.precio)}</td><td class="ra num"${c && g < 0 ? ' style="color:var(--bad)"' : ""}>${c ? `${money(g)}<br><small class="muted">${Math.round((g / c) * 100)}%</small>` : "—"}</td><td class="ra num">${r ? `${money(r)}${r === +p.precio ? ' <small class="muted">✓</small>' : `<button class="btn usar" data-a="usarRec" data-v="${p.id}" aria-label="Usar ${money(r)} como precio de ${esc(p.nombre)}">Usar</button>`}` : '<span class="muted">Cargá el costo</span>'}</td></tr>`;
       }).join("")}</tbody></table></div><p class="note">El costo es privado: no se sube a la web. Se guarda al salir del casillero.</p>` : vacio("Todavía no hay productos cargados.")}`;
     },
 
@@ -522,6 +523,10 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
 
   /* ---------- acciones ---------- */
   const ACC = {
+    async usarRec(pid) {
+      const p = prod(pid), r = precioRec(p?.costo); if (!p || !r) return;
+      try { await updateDoc(doc(db, "productos", pid), { precio: r, pendienteWeb: true, actualizado: serverTimestamp() }); toast(`Precio de ${p.nombre}: ${money(r)}. Acordate de subir a la web.`); } catch (x) { falla(x, "cambiar el precio"); }
+    },
     per(v) { const [c, k] = v.split("|"); F[c] = k; if (c === "resumen") for (const g in SEL) if (g !== "estado") SEL[g] = null; pintar(); },
     // Tocar la misma barra otra vez cierra el detalle
     barra(v) {
@@ -569,6 +574,7 @@ export function crearGestion({ linkMay, db, getProductos, getUsuario, esc, money
   $("vista").addEventListener("change", async (e) => {
     const i = e.target;
     if (i.dataset.a === "rsel") { const f = filasRepo().find((x) => x.k === i.dataset.v); repo.set(f.k, { sel: i.checked, cant: f.cant }); pintar(); }
+    if (i.id === "recPct") { const n = Math.round(num(i.value)); if (n < 1) return toast("Poné un porcentaje mayor a 0"); try { await setDoc(doc(db, "config", "precios"), { ganancia: n }, { merge: true }); toast(`Ganancia recomendada: ${n}%`); } catch (x) { falla(x, "guardar el porcentaje"); } return; }
     if (i.dataset.costo) { try { await updateDoc(doc(db, "productos", i.dataset.costo), { costo: num(i.value) }); toast("Costo guardado"); } catch (x) { falla(x, "guardar el costo"); } }
   });
   $("vista").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.costo) e.target.blur(); });
