@@ -8,7 +8,7 @@ const PERIODOS = [["hoy", "Hoy"], ["mes", "Este mes"], ["todo", "Todo"]];
 const TITULOS = { resumen: "Resumen", web: "Sincronización web", venta: "Nueva venta", ventas: "Ventas e ingresos", clientes: "Clientes", reposicion: "Reposición", costos: "Costos y ganancias", stock: "Valor del stock", invertido: "Valor invertido" };
 const FINANZAS = ["costos", "stock", "invertido"];
 
-export function crearGestion({ recuadrosVenta, getRecPct, precioRec, linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
+export function crearGestion({ porCodigo, recuadrosVenta, getRecPct, precioRec, linkMay, db, getProductos, getUsuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb, getUltimaSubida }) {
   let ventas = [], error = "", ruta = "resumen", carga = false;
   const V = () => ({ cat: null, items: [], q: "", desc: "", cliente: "", telefono: "", medio: "Efectivo", archivo: null, guardando: false });
   let nv = V();
@@ -77,7 +77,7 @@ export function crearGestion({ recuadrosVenta, getRecPct, precioRec, linkMay, db
         const t = norm(`${p.nombre} ${v.nombre} ${p.categoria} ${v.sku}`);
         if (w.every((x) => t.includes(x))) L.push({ p, v });
       }
-      L.sort((a, b) => (b.v.stock > 0) - (a.v.stock > 0));
+      L.sort((a, b) => (b.v.stock > 0) - (a.v.stock > 0) || porCodigo(a.p, b.p));
       const enCarro = (p, v) => nv.items.find((i) => i.pid === p.id && i.vid === v.id)?.cantidad || 0;
     return volver + `<div class="tw lista">${L.slice(0, 40).map(({ p, v }) => {
             const libre = (+v.stock || 0) - enCarro(p, v);
@@ -294,7 +294,7 @@ export function crearGestion({ recuadrosVenta, getRecPct, precioRec, linkMay, db
         </div>
       </section>
       ${P.length ? `<div class="rec-cfg"><label for="recPct"><b>Ganancia recomendada</b></label><input class="in num" id="recPct" type="number" min="1" step="1" inputmode="numeric" value="${getRecPct()}" aria-label="Porcentaje de ganancia recomendado"><span>% sobre el costo · el precio recomendado se redondea a $100 para arriba</span></div>
-      <div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th>Costo por unidad</th><th class="ra hc">Precio</th><th class="ra">Ganancia</th><th class="ra">Precio recomendado</th></tr></thead><tbody>${P.map((p) => {
+      <div class="tw"><table aria-label="Costos por producto"><thead><tr><th>Producto</th><th>Costo por unidad</th><th class="ra hc">Precio</th><th class="ra">Ganancia</th><th class="ra">Precio recomendado</th></tr></thead><tbody>${[...P].sort(porCodigo).map((p) => {
         const c = +p.costo || 0, g = (+p.precio || 0) - c, r = precioRec(c);
         return `<tr class="v"><td>${celda(p, p.nombre, `${esc(p.categoria || "Sin categoría")}<span class="mp"> · ${money(p.precio)}</span>`)}</td><td><input class="in num costo" id="co-${p.id}" data-costo="${p.id}" type="number" min="0" inputmode="numeric" value="${c || ""}" placeholder="Cargar" aria-label="Costo de ${esc(p.nombre)}"></td><td class="ra num hc">${money(p.precio)}</td><td class="ra num"${c && g < 0 ? ' style="color:var(--bad)"' : ""}>${c ? `${money(g)}<br><small class="muted">${Math.round((g / c) * 100)}%</small>` : "—"}</td><td class="ra num">${r ? `${money(r)}${r === +p.precio ? ' <small class="muted">✓</small>' : `<button class="btn usar" data-a="usarRec" data-v="${p.id}" aria-label="Usar ${money(r)} como precio de ${esc(p.nombre)}">Usar</button>`}` : '<span class="muted">Cargá el costo</span>'}</td></tr>`;
       }).join("")}</tbody></table></div><p class="note">El costo es privado: no se sube a la web. Se guarda al salir del casillero.</p>` : vacio("Todavía no hay productos cargados.")}`;

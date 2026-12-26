@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import { crearGestion } from "./gestion.js?v=16";
+import { crearGestion } from "./gestion.js?v=17";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +38,7 @@ let ultimaSubida = null;
 const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
-const gestion = crearGestion({ recuadrosVenta: () => recuadrosVenta(), getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+const gestion = crearGestion({ porCodigo: (a, b) => porCodigo(a, b), recuadrosVenta: () => recuadrosVenta(), getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
@@ -145,12 +145,15 @@ const gan = (p) => { const c = +p.costo || 0, pr = +p.precio || 0; return c ? { 
 const ganTxt = (p) => { const x = gan(p); return x ? `<span class="num"${x.g < 0 ? ' style="color:var(--bad)"' : ""}>${money(x.g)}</span><small class="gp${x.g < 0 ? " neg" : ""}">${x.pct > 0 ? "+" : ""}${x.pct}%</small>` : '<span class="muted" style="font-size:12px">Sin costo</span>'; };
 const ganCorto = (p) => { const x = gan(p); return x ? ` · <span class="gp${x.g < 0 ? " neg" : ""}">${x.pct > 0 ? "+" : ""}${x.pct}%</span>` : ""; };
 const catDe = (p) => (p.categoria || "").trim() || "Sin categoría";
+// Orden por código: IND-001, IND-002… (los números se comparan como números). Sin código, al final por nombre.
+const codDe = (p) => String(p.codigo || p.variantes?.[0]?.sku || "").trim().toUpperCase();
+const porCodigo = (a, b) => { const x = codDe(a), y = codDe(b); return (!x) - (!y) || x.localeCompare(y, "es", { numeric: true }) || String(a.nombre).localeCompare(String(b.nombre), "es"); };
 
 function draw() {
   let html = "", cards = "", shown = 0, vars = 0;
   // Agrupar por categoría (en orden alfabético); dentro, los productos en su orden.
   const grupos = new Map();
-  for (const p of productos) {
+  for (const p of [...productos].sort(porCodigo)) {
     if (S.cat !== "Todas" && catDe(p) !== S.cat) continue;
     const vs = (p.variantes || []).filter((v) => S.est === "all" || lvl(v.stock, p) === S.est);
     if (!vs.length && S.est !== "all") continue;
