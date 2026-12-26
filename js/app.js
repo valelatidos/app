@@ -71,7 +71,7 @@ function start() {
   }, (e) => toast("No se pudieron leer los productos: " + e.code)));
   // Fotos de categorías elegidas desde la app (documentos config/cat-<nombre>).
   unsub.push(onSnapshot(collection(db, "config"), (snap) => {
-    fotosCat = new Map(snap.docs.filter((d) => d.id.startsWith("cat-") && /^data:image\/jpeg;base64,/.test(d.data()?.data || "")).map((d) => [d.id.slice(4), d.data().data]));
+    fotosCat = new Map(snap.docs.filter((d) => d.id.startsWith("cat-") && /^data:image\/jpeg;base64,/.test(d.data()?.data || "")).map((d) => { const x = d.data(); return [d.id.slice(4), { data: x.data, x: x.x ?? 50, y: x.y ?? 50, z: x.z ?? 1 }]; }));
     drawCats();
   }, () => {}));
   unsub.push(onSnapshot(doc(db, "config", "web"), (d) => { ultimaSubida = d.data()?.ultimaSubida?.toDate?.() || null; drawSync(); gestion.pintar(); }));
@@ -104,12 +104,12 @@ function drawCats() {
     const resp = fotos4.length ? `<span class="mosaico">${fotos4.map((f) => `<img src="${f.src}" alt="" style="${f.st}">`).join("")}</span>` : alt ? `<img class="alt" src="${alt.src}" alt="" style="${alt.st}">` : `<span class="ini">${esc(c === "Todas" ? "★" : c.charAt(0))}</span>`;
     const sl = c === "Todas" ? "todas" : slugCat(c);
     // Prioridad: foto elegida en la app > archivo en img/categorias > foto de un producto > inicial.
-    const img = fotosCat.has(sl) ? `<img src="${fotosCat.get(sl)}" alt="">` : sl && !sinImgCat.has(sl) ? `<img src="img/categorias/${sl}.jpg" alt="" onerror="vlSinImg.add('${sl}');this.remove()">` : "";
-    return `<div class="ct"><button class="ct-main" aria-pressed="${S.cat === c}" data-c="${esc(c)}"><span class="ct-img">${resp}${img}</span><span class="ct-n">${esc(c)}</span><span class="ct-c">${n === 1 ? "1 producto" : n + " productos"}</span></button><button class="ct-cam" data-foto="${esc(c)}" aria-label="Cambiar la foto de ${esc(c)}" title="Cambiar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>`;
+    const img = fotosCat.has(sl) ? `<img src="${fotosCat.get(sl).data}" alt="" style="${posStyle(fotosCat.get(sl))}">` : sl && !sinImgCat.has(sl) ? `<img src="img/categorias/${sl}.jpg" alt="" onerror="vlSinImg.add('${sl}');this.remove()">` : "";
+    return `<div class="ct"><button class="ct-main" aria-pressed="${S.cat === c}" data-c="${esc(c)}"><span class="ct-img">${resp}${img}</span><span class="ct-n">${esc(c)}</span><span class="ct-c">${n === 1 ? "1 producto" : n + " productos"}</span></button><button class="ct-cam" data-foto="${esc(c)}" aria-label="Foto de ${esc(c)}: elegir o acomodar" title="Elegir o acomodar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>`;
   }).join("");
   const slA = S.cat === "Todas" ? "todas" : slugCat(S.cat);
   $("catAct").innerHTML = (S.cat === "Todas" ? '<span class="muted">Todas las categorías</span>' : `<span class="muted">Categoría:</span> <b>${esc(S.cat)}</b> <button class="btn sm" data-c="Todas">Ver todas</button>`)
-    + `<button class="btn sm" data-foto="${esc(S.cat)}">Cambiar foto</button>` + (fotosCat.has(slA) ? `<button class="btn sm" data-quitar="${esc(S.cat)}">Quitar foto</button>` : "");
+    + `<button class="btn sm" data-foto="${esc(S.cat)}">${fotosCat.has(slA) ? "Acomodar o cambiar foto" : "Elegir foto"}</button>`;
   $("catList").innerHTML = cats().map((c) => `<option value="${esc(c)}">`).join("");
   $("provList").innerHTML = [...new Set(productos.map((p) => (p.mayor?.proveedor || "").trim()).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}">`).join("");
 }
@@ -248,13 +248,71 @@ const elegirCat = (c) => {
   S.cat = c === S.cat && c !== "Todas" ? "Todas" : c; drawCats(); draw();
   const b = $("barInv"); if (b.getBoundingClientRect().top > 120 || b.getBoundingClientRect().top < 0) b.scrollIntoView({ behavior: "smooth", block: "start" });
 };
-let catFoto = null;
-const pedirFotoCat = (c) => { catFoto = c; $("catFile").value = ""; $("catFile").click(); };
-// En el celular: pequeño zoom en la foto al tocar el recuadro.
-$("cats").addEventListener("pointerdown", (e) => {
-  const m = e.target.closest(".ct-main"); if (!m || e.target.closest("[data-foto]")) return;
-  m.classList.add("toque"); setTimeout(() => m.classList.remove("toque"), 350);
-}, { passive: true });
+// Editor de la foto de una categoría: elegir, arrastrar para acomodar, zoom y guardar.
+let ce = null; // { cat, sl, data, x, y, z, nueva }
+const slDe = (c) => (c === "Todas" ? "todas" : slugCat(c));
+function abrirFotoCat(c) {
+  const f = fotosCat.get(slDe(c));
+  if (!f) { ce = { cat: c, sl: slDe(c), data: "", x: 50, y: 50, z: 1 }; $("catFile").value = ""; $("catFile").click(); return; }
+  ce = { cat: c, sl: slDe(c), data: f.data, x: f.x, y: f.y, z: f.z };
+  mostrarFotoCat();
+}
+function mostrarFotoCat() {
+  $("cTit").textContent = "Foto de " + ce.cat;
+  if ($("cImg").getAttribute("src") !== ce.data) $("cImg").src = ce.data;
+  $("cImg").style.cssText = posStyle(ce); $("cZoom").value = ce.z;
+  $("cQuitar").hidden = !fotosCat.has(ce.sl);
+  $("cov").classList.add("open");
+}
+const cerrarFotoCat = () => { ce = null; $("cov").classList.remove("open"); };
+$("cClose").onclick = $("cCancel").onclick = cerrarFotoCat;
+$("cov").addEventListener("click", (e) => { if (e.target.id === "cov") cerrarFotoCat(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ce) cerrarFotoCat(); });
+$("cPick").onclick = () => { $("catFile").value = ""; $("catFile").click(); };
+$("cZoom").oninput = (e) => { if (!ce) return; ce.z = +e.target.value; $("cImg").style.cssText = posStyle(ce); };
+$("cCenter").onclick = () => { if (!ce) return; Object.assign(ce, { x: 50, y: 50, z: 1 }); mostrarFotoCat(); };
+(() => {
+  const fr = $("cFrame"); let st = null;
+  const clamp = (n) => Math.max(0, Math.min(100, n));
+  fr.addEventListener("pointerdown", (e) => { if (!ce) return; st = { x: e.clientX, y: e.clientY, ix: ce.x, iy: ce.y }; fr.setPointerCapture(e.pointerId); fr.classList.add("drag"); });
+  fr.addEventListener("pointermove", (e) => {
+    if (!st || !ce) return;
+    const k = 140 / fr.clientWidth / Math.max(1, ce.z) ** 0.5;
+    ce.x = clamp(st.ix - (e.clientX - st.x) * k); ce.y = clamp(st.iy - (e.clientY - st.y) * k);
+    $("cImg").style.cssText = posStyle(ce);
+  });
+  const fin = () => { st = null; fr.classList.remove("drag"); };
+  fr.addEventListener("pointerup", fin); fr.addEventListener("pointercancel", fin);
+  fr.addEventListener("keydown", (e) => {
+    if (!ce) return;
+    const d = { ArrowLeft: [4, 0], ArrowRight: [-4, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key];
+    if (!d) return; e.preventDefault(); ce.x = clamp(ce.x + d[0]); ce.y = clamp(ce.y + d[1]); $("cImg").style.cssText = posStyle(ce);
+  });
+})();
+$("catFile").addEventListener("change", async () => {
+  const f = $("catFile").files[0]; if (!f || !ce) return;
+  try {
+    const bmp = await leerImagen(f);
+    if (!ce) return;
+    Object.assign(ce, { data: aJpeg(bmp, 900, 300000), x: 50, y: 50, z: 1 });
+    mostrarFotoCat();
+  } catch (err) { toast(err.propio ? err.message : "No se pudo leer la foto. Probá con otra (JPG o PNG)."); }
+});
+$("cSave").onclick = async () => {
+  if (!ce?.data) return;
+  const c = ce;
+  $("cSave").disabled = true; $("cSave").textContent = "Guardando…";
+  try {
+    await setDoc(doc(db, "config", "cat-" + c.sl), { data: c.data, x: Math.round(c.x * 10) / 10, y: Math.round(c.y * 10) / 10, z: Math.round(c.z * 100) / 100, categoria: c.cat, actualizado: serverTimestamp() });
+    cerrarFotoCat(); toast("Listo: foto de " + c.cat + " guardada");
+  } catch (err) { toast("No se pudo guardar la foto: " + (err.code || err.message)); }
+  finally { $("cSave").disabled = false; $("cSave").textContent = "Guardar"; }
+};
+$("cQuitar").onclick = async () => {
+  if (!ce || !confirm(`¿Quitar la foto de ${ce.cat}? Va a volver a mostrar la foto de un producto.`)) return;
+  try { await deleteDoc(doc(db, "config", "cat-" + ce.sl)); toast("Foto quitada"); cerrarFotoCat(); } catch (err) { toast("No se pudo quitar: " + (err.code || err.message)); }
+};
+const pedirFotoCat = abrirFotoCat;
 $("cats").addEventListener("click", (e) => {
   const f = e.target.closest("[data-foto]"); if (f) return pedirFotoCat(f.dataset.foto);
   const b = e.target.closest("[data-c]"); if (b) elegirCat(b.dataset.c);
@@ -269,18 +327,7 @@ $("catAct").addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-c]")) { S.cat = "Todas"; drawCats(); draw(); }
 });
-// Foto de categoría: se recorta cuadrada al centro y se guarda chica (≈500 px) en Firestore.
-$("catFile").addEventListener("change", async () => {
-  const f = $("catFile").files[0], c = catFoto; if (!f || !c) return;
-  try {
-    toast("Guardando foto de " + c + "…");
-    const bmp = await leerImagen(f), lado = Math.min(bmp.width, bmp.height);
-    const cuad = await createImageBitmap(bmp, Math.round((bmp.width - lado) / 2), Math.round((bmp.height - lado) / 2), lado, lado);
-    const data = aJpeg(cuad, 560, 160000);
-    await setDoc(doc(db, "config", "cat-" + (c === "Todas" ? "todas" : slugCat(c))), { data, categoria: c, actualizado: serverTimestamp() });
-    toast("Listo: foto de " + c + " cambiada");
-  } catch (err) { toast(err.propio ? err.message : "No se pudo guardar la foto: " + (err.code || err.message)); }
-});
+
 $("est").addEventListener("change", (e) => { S.est = e.target.value; draw(); });
 $("expAll").addEventListener("click", () => { if (S.closed.size) S.closed.clear(); else productos.forEach((p) => S.closed.add("c:" + catDe(p))); draw(); });
 

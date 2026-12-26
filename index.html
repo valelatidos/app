@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=14">
+<link rel="stylesheet" href="css/app.css?v=15">
 </head>
 <body>
 
@@ -182,6 +182,30 @@
   </form>
 </div>
 
+<!-- Foto de categoría -->
+<div class="dov" id="cov">
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="cTit">
+    <div class="dh"><h2 id="cTit">Foto de la categoría</h2><button type="button" class="ib" id="cClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="db">
+      <div class="photo">
+        <div class="frame" id="cFrame" tabindex="0" role="img" aria-label="Foto de la categoría. Arrastrá para acomodarla o usá las flechas del teclado.">
+          <img id="cImg" alt=""><span class="hint">Arrastrá para acomodar</span>
+        </div>
+        <div class="pctl">
+          <button type="button" class="btn" id="cPick">Elegir otra foto</button>
+          <div class="fld"><label for="cZoom">Zoom</label><input type="range" id="cZoom" min="1" max="3" step="0.01" value="1"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn" id="cCenter" style="height:32px">Centrar</button>
+            <button type="button" class="btn danger" id="cQuitar" style="height:32px">Quitar foto</button>
+          </div>
+          <span class="note">Así como la acomodes acá, se va a ver en el recuadro de la categoría.</span>
+        </div>
+      </div>
+    </div>
+    <div class="df"><span class="sp"></span><button type="button" class="btn" id="cCancel">Cancelar</button><button type="button" class="btn pri" id="cSave">Guardar</button></div>
+  </div>
+</div>
+
 <!-- Panel de venta, cliente y recibo -->
 <div class="dov" id="gov">
   <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="gTit">
@@ -192,6 +216,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=15"></script>
+<script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>
