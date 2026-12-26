@@ -150,14 +150,14 @@ const codDe = (p) => String(p.codigo || p.variantes?.[0]?.sku || "").trim().toUp
 const porCodigo = (a, b) => { const x = codDe(a), y = codDe(b); return (!x) - (!y) || x.localeCompare(y, "es", { numeric: true }) || String(a.nombre).localeCompare(String(b.nombre), "es"); };
 
 function draw() {
-  let html = "", cards = "", shown = 0, vars = 0;
+  let html = "", cards = "", shown = 0, vars = 0, unidL = 0;
   // Agrupar por categoría (en orden alfabético); dentro, los productos en su orden.
   const grupos = new Map();
   for (const p of [...productos].sort(porCodigo)) {
     if (S.cat !== "Todas" && catDe(p) !== S.cat) continue;
     const vs = (p.variantes || []).filter((v) => S.est === "all" || lvl(v.stock, p) === S.est);
     if (!vs.length && S.est !== "all") continue;
-    shown++; vars += vs.length;
+    shown++; vars += vs.length; unidL += vs.reduce((a, v) => a + (+v.stock || 0), 0);
     if (!grupos.has(catDe(p))) grupos.set(catDe(p), []);
     grupos.get(catDe(p)).push([p, vs]);
   }
@@ -192,7 +192,8 @@ function draw() {
   $("empty").hidden = shown > 0;
   $("emptyTxt").textContent = none ? "No hay productos todavía." : "No hay productos con esos filtros.";
   $("emptyNew").hidden = $("seedBtn").hidden = !none;
-  $("cnt").textContent = `${pl(shown, "producto", "productos")} · ${pl(vars, "variante", "variantes")}`;
+  // Igual que la barra de la categoría: productos y unidades. Los modelos solo si hay productos con más de uno.
+  $("cnt").textContent = `${pl(shown, "producto", "productos")}${vars !== shown ? " · " + pl(vars, "modelo", "modelos") : ""} · ${pl(unidL, "unidad", "unidades")}`;
 
   let low = 0, out = 0, units = 0, nv = 0, web = 0;
   productos.forEach((p) => (p.variantes || []).forEach((v) => { units += +v.stock || 0; nv++; if (v.web) web++; const l = lvl(v.stock, p); if (l === "warn") low++; if (l === "bad") out++; }));
