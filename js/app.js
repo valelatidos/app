@@ -109,7 +109,7 @@ function drawCats() {
   }).join("");
   const slA = S.cat === "Todas" ? "todas" : slugCat(S.cat);
   $("catAct").innerHTML = (S.cat === "Todas" ? '<span class="muted">Todas las categorías</span>' : `<span class="muted">Categoría:</span> <b>${esc(S.cat)}</b> <button class="btn sm" data-c="Todas">Ver todas</button>`)
-    + `<button class="btn sm" data-foto="${esc(S.cat)}">${fotosCat.has(slA) ? "Acomodar o cambiar foto" : "Elegir foto"}</button>`;
+    + `<button class="btn sm" data-foto="${esc(S.cat)}"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${fotosCat.has(slA) ? "Cambiar foto de " : "Poner foto a "}${esc(S.cat)}</button>`;
   $("catList").innerHTML = cats().map((c) => `<option value="${esc(c)}">`).join("");
   $("provList").innerHTML = [...new Set(productos.map((p) => (p.mayor?.proveedor || "").trim()).filter(Boolean))].sort().map((c) => `<option value="${esc(c)}">`).join("");
 }

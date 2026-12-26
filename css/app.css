@@ -364,3 +364,5 @@ tr.v td{background:var(--surface)}
 @media(hover:hover){.ct-main:hover .ct-img>img,.ct-main:hover .ct-img .mosaico{scale:1.07}}
 .ct-main.toque .ct-img>img,.ct-main.toque .ct-img .mosaico,.ct-main:active .ct-img>img,.ct-main:active .ct-img .mosaico{scale:1.07}
 @media (prefers-reduced-motion:reduce){.ct-img>img,.ct-img .mosaico{transition:none}}
+/* En el celular no se muestra la cámara en cada recuadro: la foto se cambia desde el botón de abajo */
+@media(hover:none),(max-width:640px){.ct-cam{display:none}}
