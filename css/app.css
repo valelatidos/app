@@ -366,3 +366,12 @@ tr.v td{background:var(--surface)}
 @media (prefers-reduced-motion:reduce){.ct-img>img,.ct-img .mosaico{transition:none}}
 /* En el celular no se muestra la cámara en cada recuadro: la foto se cambia desde el botón de abajo */
 @media(hover:none),(max-width:640px){.ct-cam{display:none}}
+.compara{padding:16px 18px;margin-top:16px}
+.compara h2{font-size:15px;margin:0 0 10px}
+.cmp{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--border)}
+.cmp span{font-weight:600}
+.cmp b{font-size:16px;grid-row:span 2;align-self:center}
+.cmp small{color:var(--ink-2);font-size:12px}
+.cmp.tot span{font-size:15px}
+.cmp.tot b{font-size:20px}
+.compara .note{margin:8px 0 0;font-size:12px;color:var(--ink-2)}
