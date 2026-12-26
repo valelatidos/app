@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 
@@ -80,8 +80,11 @@
         <div class="kpi"><div class="l">Agotados</div><div class="v num" id="kOut" style="color:var(--bad)">0</div><div class="s" id="kWeb">—</div></div>
       </section>
 
-      <div class="bar">
-        <div class="chips" id="cats" role="group" aria-label="Categoría"></div>
+      <div class="cat-tiles" id="cats" role="group" aria-label="Categorías"></div>
+      <input type="file" id="catFile" accept="image/*,.heic,.heif" hidden>
+
+      <div class="bar" id="barInv">
+        <div class="cat-act" id="catAct"></div>
         <div class="r">
           <label for="est" class="muted" style="font-size:12px">Estado</label>
           <select class="sel" id="est"><option value="all">Todos</option><option value="ok">En stock</option><option value="warn">Stock bajo</option><option value="bad">Agotado</option></select>
@@ -189,6 +192,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=14"></script>
+<script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>
