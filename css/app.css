@@ -400,3 +400,6 @@ tr.v td{background:var(--surface)}
 .bf b.ok{color:var(--ok)}.bf b.bad{color:var(--bad)}
 .bloque .bn{margin-top:6px;font-size:12px;color:var(--ink-2)}
 @media(max-width:900px){.bloques{grid-template-columns:1fr}}
+
+/* Descripción del producto (se ve en la web) */
+.in.ta{display:block;width:100%;height:auto;min-height:96px;padding:8px 10px;line-height:1.45;font:inherit;font-weight:400;resize:vertical}

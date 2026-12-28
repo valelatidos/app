@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=22">
+<link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
 
@@ -144,6 +144,7 @@
 
       <div class="fld"><label for="fNombre">Nombre del producto</label><input class="in" id="fNombre" required placeholder="Ej.: Neceser impermeable"></div>
       <div class="fld"><label for="fCat">Categoría</label><input class="in" id="fCat" list="catList" placeholder="Ej.: Neceseres" autocomplete="off"><datalist id="catList"></datalist><span class="note auto-n" id="fAuto" hidden></span></div>
+      <div class="fld"><label for="fDesc">Descripción <span class="muted" style="font-weight:400">· se ve en la web</span></label><textarea class="in ta" id="fDesc" rows="4" maxlength="1000" placeholder="Ej.: 80% algodón y 20% lycra. Talle único (del 35 al 40)."></textarea><span class="note">Material, medidas, cuidados… Aparece en la ficha del producto en la web después de tocar "Subir a la web".</span></div>
       <div class="g3">
         <div class="fld"><label for="fCosto">Costo ($)</label><input class="in num" id="fCosto" type="number" min="0" step="1" inputmode="numeric" placeholder="No se ve en la web"></div>
         <div class="fld"><label for="fPct">Ganancia (%)</label><input class="in num" id="fPct" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej.: 100"></div>
@@ -218,6 +219,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=27"></script>
+<script type="module" src="js/app.js?v=28"></script>
 </body>
 </html>

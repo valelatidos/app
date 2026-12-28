@@ -362,7 +362,7 @@ async function subirWeb() {
       const vis = (p.variantes || []).filter((v) => v.web).map((v) => ({ id: v.id, nombre: v.nombre, sku: v.sku || "", stock: +v.stock || 0 }));
       const cref = doc(db, "catalogo", p.id);
       if (vis.length) ops.push((b) => b.set(cref, {
-        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0,
+        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(),
         // La foto grande está en fotos/{id}; acá va la miniatura y cómo está acomodada.
         imagen: okImg(p.imagen?.thumb) ? { thumb: p.imagen.thumb, x: p.imagen.x ?? 50, y: p.imagen.y ?? 50, z: p.imagen.z ?? 1 } : null,
         variantes: vis, hayStock: vis.some((v) => v.stock > 0), actualizado: serverTimestamp()
@@ -436,7 +436,7 @@ function openEditor(p) {
   $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
   ultimo = "precio"; $("fPct").value = "";
   ed.auto = nuevo ? { fMin: "3" } : {}; $("fAuto").hidden = true;
-  $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
+  $("fDesc").value = p?.descripcion || ""; $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
   if (nuevo) autoCompletar();
   verGan(); drawVars(); drawFrame();
@@ -629,7 +629,7 @@ $("pForm").addEventListener("submit", async (e) => {
     const cod = $("fCod").value.trim().toUpperCase();
     const data = {
       nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0), costo: Math.max(0, +$("fCosto").value || 0),
-      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen,
+      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen, descripcion: $("fDesc").value.trim().slice(0, 1000),
       mayor: { proveedor: $("fProv").value.trim(), codigo: $("fCodMay").value.trim(), link: lm },
       variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
       pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
