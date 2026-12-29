@@ -362,7 +362,7 @@ async function subirWeb() {
       const vis = (p.variantes || []).filter((v) => v.web).map((v) => ({ id: v.id, nombre: v.nombre, sku: v.sku || "", stock: +v.stock || 0 }));
       const cref = doc(db, "catalogo", p.id);
       if (vis.length) ops.push((b) => b.set(cref, {
-        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(), fotosExtra: (p.fotosExtra || []).filter((f) => f?.k && okImg(f.thumb)).slice(0, 4).map((f) => ({ k: f.k, thumb: f.thumb })), descuento: +p.precio > 0 && +p.descuento > 0 && +p.descuento < +p.precio ? Math.round(+p.descuento) : 0,
+        nombre: p.nombre, categoria: p.categoria || "", codigo: String(p.codigo || "").trim().toUpperCase(), precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(), fotosExtra: (p.fotosExtra || []).filter((f) => f?.k && okImg(f.thumb)).slice(0, 4).map((f) => ({ k: f.k, thumb: f.thumb })), descuento: +p.precio > 0 && +p.descuento > 0 && +p.descuento < +p.precio ? Math.round(+p.descuento) : 0,
         // La foto grande está en fotos/{id}; acá va la miniatura y cómo está acomodada.
         imagen: okImg(p.imagen?.thumb) ? { thumb: p.imagen.thumb, x: p.imagen.x ?? 50, y: p.imagen.y ?? 50, z: p.imagen.z ?? 1 } : null,
         variantes: vis, hayStock: vis.some((v) => v.stock > 0), actualizado: serverTimestamp()
