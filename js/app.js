@@ -524,7 +524,7 @@ $("fLinkMay").addEventListener("input", probarLink);
 function closeEditor() { ed = null; $("dov").classList.remove("open"); }
 $("pClose").onclick = $("pCancel").onclick = closeEditor;
 $("dov").addEventListener("click", (e) => { if (e.target.id === "dov") closeEditor(); });
-$("newBtn").onclick = $("emptyNew").onclick = () => openEditor(null);
+$("newBtn").onclick = $("emptyNew").onclick = $("topNewBtn").onclick = () => openEditor(null);
 
 function drawVars() {
   $("vars").innerHTML = `<div class="vr hd"><span>Variante</span><span class="sku">SKU</span><span style="text-align:center">Stock</span><span>Web</span><span></span></div>` +

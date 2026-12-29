@@ -407,3 +407,9 @@ tr.v td{background:var(--surface)}
 /* Descuento del producto */
 .dto-box{display:grid;gap:8px;padding:12px;border:1px dashed var(--border);border-radius:8px}
 #fDtoTxt.err{color:#b42318}
+
+/* Botón "Nuevo producto" en la barra de arriba, al lado de "Nueva venta" */
+#topNewBtn{white-space:nowrap}
+#topNewBtn .sm{display:none}
+@media(max-width:560px){#topNewBtn{padding:0 10px}#topNewBtn .lg{display:none}#topNewBtn .sm{display:inline}}
+@media(max-width:380px){#topNewBtn .sm{display:none}}
