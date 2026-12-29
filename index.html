@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=23">
+<link rel="stylesheet" href="css/app.css?v=24">
 </head>
 <body>
 
@@ -152,6 +152,14 @@
       </div>
       <p class="note" style="margin:-6px 0 0">Poné el precio y la app calcula el %, o poné el % y la app calcula el precio.</p>
       <p class="gan-ed" id="fGan" aria-live="polite"></p>
+      <div class="dto-box">
+        <span class="lbl">Descuento <span class="muted" style="font-weight:400">· se ve en la web</span></span>
+        <div class="g2">
+          <div class="fld"><label for="fDtoP">Descuento ($)</label><input class="in num" id="fDtoP" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej.: 500"></div>
+          <div class="fld"><label for="fDtoPct">Descuento (%)</label><input class="in num" id="fDtoPct" type="number" min="0" max="99" step="any" inputmode="decimal" placeholder="Ej.: 10"></div>
+        </div>
+        <p class="note" id="fDtoTxt" aria-live="polite"></p>
+      </div>
       <div class="g2">
         <div class="fld"><label for="fMin">Stock mínimo por variante</label><input class="in num" id="fMin" type="number" min="0" step="1" value="3" inputmode="numeric"></div>
         <div class="fld"><label for="fCod">Código base (SKU)</label><input class="in num" id="fCod" placeholder="Ej.: NEC-021"></div>
@@ -219,6 +227,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=29"></script>
+<script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>

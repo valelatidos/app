@@ -403,3 +403,7 @@ tr.v td{background:var(--surface)}
 
 /* Descripción del producto (se ve en la web) */
 .in.ta{display:block;width:100%;height:auto;min-height:96px;padding:8px 10px;line-height:1.45;font:inherit;font-weight:400;resize:vertical}
+
+/* Descuento del producto */
+.dto-box{display:grid;gap:8px;padding:12px;border:1px dashed var(--border);border-radius:8px}
+#fDtoTxt.err{color:#b42318}

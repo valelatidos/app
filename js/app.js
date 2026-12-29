@@ -362,7 +362,7 @@ async function subirWeb() {
       const vis = (p.variantes || []).filter((v) => v.web).map((v) => ({ id: v.id, nombre: v.nombre, sku: v.sku || "", stock: +v.stock || 0 }));
       const cref = doc(db, "catalogo", p.id);
       if (vis.length) ops.push((b) => b.set(cref, {
-        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(),
+        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(), descuento: +p.precio > 0 && +p.descuento > 0 && +p.descuento < +p.precio ? Math.round(+p.descuento) : 0,
         // La foto grande está en fotos/{id}; acá va la miniatura y cómo está acomodada.
         imagen: okImg(p.imagen?.thumb) ? { thumb: p.imagen.thumb, x: p.imagen.x ?? 50, y: p.imagen.y ?? 50, z: p.imagen.z ?? 1 } : null,
         variantes: vis, hayStock: vis.some((v) => v.stock > 0), actualizado: serverTimestamp()
@@ -447,7 +447,7 @@ function openEditor(p) {
   $("fPrecio").value = p?.precio ?? ""; $("fCosto").value = p?.costo || ""; $("fMin").value = p?.minimo ?? 3; $("fCod").value = p?.codigo || "";
   ultimo = "precio"; $("fPct").value = "";
   ed.auto = nuevo ? { fMin: "3" } : {}; $("fAuto").hidden = true;
-  $("fDesc").value = p?.descripcion || ""; $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
+  $("fDesc").value = p?.descripcion || ""; ultDto = p?.descuentoTipo === "pct" ? "pct" : "pesos"; $("fDtoP").value = +p?.descuento > 0 ? p.descuento : ""; $("fDtoPct").value = +p?.descuentoPct > 0 ? p.descuentoPct : ""; $("fProv").value = p?.mayor?.proveedor || ""; $("fCodMay").value = p?.mayor?.codigo || ""; $("fLinkMay").value = p?.mayor?.link || ""; probarLink();
   $("pDel").hidden = nuevo; $("pErr").textContent = ""; $("pSave").disabled = false;
   if (nuevo) autoCompletar();
   verGan(); drawVars(); drawFrame();
@@ -488,9 +488,26 @@ $("fCat").addEventListener("change", autoCompletar);
 $("fCat").addEventListener("input", () => { clearTimeout(ed?.tAuto); if (ed) ed.tAuto = setTimeout(autoCompletar, 400); });
 // Dos maneras de calcular: precio → % de ganancia, o % de ganancia → precio.
 let ultimo = "precio"; // qué escribió la persona por última vez: "precio" o "pct"
+// Descuento: en pesos o en %. Se completa solo el otro, según lo último que se escribió.
+let ultDto = "pesos";
+const r1 = (n) => Math.round(n * 10) / 10;
+function verDto() {
+  const pr = +$("fPrecio").value || 0, P = $("fDtoP"), Q = $("fDtoPct"), t = $("fDtoTxt");
+  if (ultDto === "pct") { if (document.activeElement !== P) P.value = pr && Q.value !== "" && +Q.value > 0 ? Math.round(pr * (+Q.value) / 100) : ""; }
+  else if (document.activeElement !== Q) Q.value = pr && +P.value > 0 ? r1((+P.value / pr) * 100) : "";
+  const d = +P.value || 0;
+  t.classList.remove("err");
+  if (!d) t.textContent = "Poné el descuento en pesos y la app calcula el %, o al revés. Vacío = sin descuento.";
+  else if (!pr) t.textContent = "Para usar descuento, primero poné el precio.";
+  else if (d >= pr) { t.textContent = "El descuento tiene que ser menor que el precio."; t.classList.add("err"); }
+  else t.innerHTML = `Precio con descuento: <b class="num">${money(pr - d)}</b> (antes ${money(pr)})`;
+}
+$("fDtoP").addEventListener("input", () => { ultDto = "pesos"; verDto(); });
+$("fDtoPct").addEventListener("input", () => { ultDto = "pct"; verDto(); });
 function pctDesdePrecio() { const c = +$("fCosto").value || 0, p = +$("fPrecio").value || 0; $("fPct").value = c && p ? Math.round(((p - c) / c) * 100) : ""; }
 function precioDesdePct() { const c = +$("fCosto").value || 0, q = $("fPct").value; if (c && q !== "") $("fPrecio").value = Math.round(c * (1 + (+q || 0) / 100)); }
 function verGan() {
+  queueMicrotask(verDto);
   if (document.activeElement !== $("fPct")) pctDesdePrecio();
   const c = +$("fCosto").value || 0, x = gan({ precio: $("fPrecio").value, costo: c }), el = $("fGan"), rec = precioRec(c);
   el.className = "gan-ed" + (x ? (x.g < 0 ? " g-neg" : " g-pos") : "");
@@ -627,6 +644,9 @@ $("pForm").addEventListener("submit", async (e) => {
   if (ed.variantes.some((v) => !String(v.nombre).trim())) { $("pErr").textContent = "Cada variante necesita un nombre (por ejemplo \"Modelo único\" o \"Rayas azul\")."; return; }
   const lm = fixLink($("fLinkMay").value);
   if (lm && !linkMay({ mayor: { link: lm } })) { $("pErr").textContent = "El link por mayor no parece válido. Copialo entero desde el navegador."; return $("fLinkMay").focus(); }
+  verDto();
+  const prG = Math.max(0, +$("fPrecio").value || 0), dtoG = Math.max(0, Math.round(+$("fDtoP").value || 0));
+  if (dtoG && (!prG || dtoG >= prG)) { $("pErr").textContent = "Revisá el descuento: tiene que ser menor que el precio."; return $("fDtoP").focus(); }
   $("pSave").disabled = true; $("pSave").textContent = "Guardando…"; $("pErr").textContent = "";
   try {
     const pos = { x: ed.img?.x ?? 50, y: ed.img?.y ?? 50, z: ed.img?.z ?? 1 };
@@ -640,7 +660,7 @@ $("pForm").addEventListener("submit", async (e) => {
     const cod = $("fCod").value.trim().toUpperCase();
     const data = {
       nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0), costo: Math.max(0, +$("fCosto").value || 0),
-      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen, descripcion: $("fDesc").value.trim().slice(0, 1000),
+      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen, descripcion: $("fDesc").value.trim().slice(0, 1000), descuento: dtoG, descuentoPct: dtoG ? r1((dtoG / prG) * 100) : 0, descuentoTipo: ultDto,
       mayor: { proveedor: $("fProv").value.trim(), codigo: $("fCodMay").value.trim(), link: lm },
       variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
       pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
