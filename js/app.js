@@ -362,7 +362,7 @@ async function subirWeb() {
       const vis = (p.variantes || []).filter((v) => v.web).map((v) => ({ id: v.id, nombre: v.nombre, sku: v.sku || "", stock: +v.stock || 0 }));
       const cref = doc(db, "catalogo", p.id);
       if (vis.length) ops.push((b) => b.set(cref, {
-        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(), descuento: +p.precio > 0 && +p.descuento > 0 && +p.descuento < +p.precio ? Math.round(+p.descuento) : 0,
+        nombre: p.nombre, categoria: p.categoria || "", precio: +p.precio || 0, descripcion: String(p.descripcion || "").trim(), fotosExtra: (p.fotosExtra || []).filter((f) => f?.k && okImg(f.thumb)).slice(0, 4).map((f) => ({ k: f.k, thumb: f.thumb })), descuento: +p.precio > 0 && +p.descuento > 0 && +p.descuento < +p.precio ? Math.round(+p.descuento) : 0,
         // La foto grande está en fotos/{id}; acá va la miniatura y cómo está acomodada.
         imagen: okImg(p.imagen?.thumb) ? { thumb: p.imagen.thumb, x: p.imagen.x ?? 50, y: p.imagen.y ?? 50, z: p.imagen.z ?? 1 } : null,
         variantes: vis, hayStock: vis.some((v) => v.stock > 0), actualizado: serverTimestamp()
@@ -436,8 +436,10 @@ function openEditor(p) {
   ed = {
     id: p?.id || doc(collection(db, "productos")).id, nuevo,
     variantes: (p?.variantes || [{ id: rid(), nombre: "Modelo único", sku: "", stock: 0, web: true }]).map((v) => ({ ...v })),
-    img: p?.imagen ? { ...p.imagen } : null, full: null, nueva: null, quitar: false
+    img: p?.imagen ? { ...p.imagen } : null, full: null, nueva: null, quitar: false,
+    extras: (p?.fotosExtra || []).filter((f) => f?.k && okImg(f.thumb)).map((f) => ({ k: f.k, thumb: f.thumb }))
   };
+  drawExtras();
   if (p?.imagen) {
     const id = p.id;
     getDoc(doc(db, "fotos", id)).then((d) => { if (ed?.id === id) { ed.full = d.data()?.data || null; drawFrame(); } }).catch(() => {});
@@ -563,6 +565,35 @@ function drawFrame() {
     $("zoom").value = ed.img?.z ?? 1;
   }
 }
+// Fotos extra del producto (hasta 4). La grande de cada una va a "fotos/<id>__<clave>"; la chica viaja con el producto.
+const MAX_EX = 4;
+function drawExtras() {
+  const L = ed?.extras || [];
+  $("exGrid").innerHTML = L.map((f, i) => `<div class="ex"><img src="${f.thumb}" alt="Foto ${i + 2}"><button type="button" class="ex-x" data-ex="${i}" aria-label="Quitar foto ${i + 2}">×</button></div>`).join("")
+    + (L.length < MAX_EX ? '<button type="button" class="ex-add" id="exAdd"><b>+</b>Agregar</button>' : "");
+}
+$("exGrid").onclick = (e) => {
+  const x = e.target.closest("[data-ex]");
+  if (x) { ed.extras.splice(+x.dataset.ex, 1); drawExtras(); return; }
+  if (e.target.closest("#exAdd")) $("exIn").click();
+};
+$("exIn").onchange = async (e) => {
+  const fs = [...(e.target.files || [])]; e.target.value = "";
+  const id = ed?.id; if (!fs.length || !id) return;
+  if (fs.length > MAX_EX - ed.extras.length) toast(`Se pueden agregar hasta ${MAX_EX} fotos extra`);
+  $("pSave").disabled = true;
+  for (const f of fs) {
+    if (ed?.id !== id || ed.extras.length >= MAX_EX) break;
+    $("exGrid").classList.add("cargando");
+    try {
+      const bmp = await leerImagen(f);
+      if (ed?.id !== id) break;
+      ed.extras.push({ k: rid(), thumb: aJpeg(bmp, 320, 24000), full: aJpeg(bmp, 1000, 650000), nueva: true });
+      drawExtras();
+    } catch (err) { toast(err.propio ? err.message : "No se pudo leer una foto. Probá con otra (JPG o PNG)."); }
+  }
+  $("exGrid").classList.remove("cargando"); $("pSave").disabled = false;
+};
 $("pickBtn").onclick = () => $("fileIn").click();
 $("fileIn").onchange = async (e) => {
   const f = e.target.files?.[0]; e.target.value = "";
@@ -657,10 +688,14 @@ $("pForm").addEventListener("submit", async (e) => {
     } else if (ed.quitar) {
       await deleteDoc(doc(db, "fotos", ed.id)).catch(() => {});
     }
+    const antes = (productos.find((x) => x.id === ed.id)?.fotosExtra || []).map((f) => f.k);
+    for (const f of ed.extras) if (f.nueva) await setDoc(doc(db, "fotos", `${ed.id}__${f.k}`), { data: f.full, actualizado: serverTimestamp() });
+    for (const k of antes) if (!ed.extras.some((f) => f.k === k)) await deleteDoc(doc(db, "fotos", `${ed.id}__${k}`)).catch(() => {});
+    const fotosExtra = ed.extras.map((f) => ({ k: f.k, thumb: f.thumb }));
     const cod = $("fCod").value.trim().toUpperCase();
     const data = {
       nombre, categoria: $("fCat").value.trim(), precio: Math.max(0, +$("fPrecio").value || 0), costo: Math.max(0, +$("fCosto").value || 0),
-      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen, descripcion: $("fDesc").value.trim().slice(0, 1000), descuento: dtoG, descuentoPct: dtoG ? r1((dtoG / prG) * 100) : 0, descuentoTipo: ultDto,
+      minimo: Math.max(0, Math.floor(+$("fMin").value || 0)), codigo: cod, imagen, fotosExtra, descripcion: $("fDesc").value.trim().slice(0, 1000), descuento: dtoG, descuentoPct: dtoG ? r1((dtoG / prG) * 100) : 0, descuentoTipo: ultDto,
       mayor: { proveedor: $("fProv").value.trim(), codigo: $("fCodMay").value.trim(), link: lm },
       variantes: ed.variantes.map((v, i) => ({ id: v.id || rid(), nombre: String(v.nombre).trim(), sku: (v.sku || "").trim().toUpperCase() || (cod ? `${cod}-${String(i + 1).padStart(2, "0")}` : ""), stock: Math.max(0, Math.floor(+v.stock || 0)), web: !!v.web })),
       pendienteWeb: true, actualizado: serverTimestamp(), ...(ed.nuevo ? { creado: serverTimestamp() } : {})
@@ -681,6 +716,7 @@ $("pDel").onclick = async () => {
     await deleteDoc(doc(db, "productos", p.id));
     await deleteDoc(doc(db, "catalogo", p.id)).catch(() => {});
     await deleteDoc(doc(db, "fotos", p.id)).catch(() => {});
+    for (const f of p.fotosExtra || []) await deleteDoc(doc(db, "fotos", `${p.id}__${f.k}`)).catch(() => {});
     toast("Producto eliminado"); closeEditor();
   } catch (err) { $("pErr").textContent = "No se pudo eliminar: " + (err.code || err.message); }
 };

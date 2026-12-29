@@ -413,3 +413,14 @@ tr.v td{background:var(--surface)}
 #topNewBtn .sm{display:none}
 @media(max-width:560px){#topNewBtn{padding:0 10px}#topNewBtn .lg{display:none}#topNewBtn .sm{display:inline}}
 @media(max-width:380px){#topNewBtn .sm{display:none}}
+
+/* Fotos extra del producto */
+.extras{display:grid;gap:8px}
+.ex-grid{display:flex;flex-wrap:wrap;gap:8px}
+.ex-grid.cargando{opacity:.6;pointer-events:none}
+.ex{position:relative;width:76px;height:76px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:#fff}
+.ex img{width:100%;height:100%;object-fit:cover;display:block}
+.ex-x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,24,28,.72);color:#fff;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.ex-add{width:76px;height:76px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);display:grid;place-content:center;gap:2px;font:inherit;font-size:12px;cursor:pointer}
+.ex-add b{font-size:20px;line-height:1;font-weight:500}
+.ex-add:hover{border-color:currentColor;color:inherit}
