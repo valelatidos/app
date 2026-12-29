@@ -370,8 +370,19 @@ async function subirWeb() {
       else ops.push((b) => b.delete(cref));
       if (p.pendienteWeb) ops.push((b) => b.update(doc(db, "productos", p.id), { pendienteWeb: false }));
     }
+    // Fotos de portada de las categorías: se copian a "catalogo/_cat-<nombre>" (público) para que la web
+    // muestre las mismas que la app. Si una categoría ya no tiene foto, se borra su copia.
+    const catOps = [], slugs = new Set([...fotosCat.keys(), ...productos.map((p) => slugCat(catDe(p)))]);
+    for (const sl of slugs) {
+      if (!sl || sl === "todas") continue;
+      const f = fotosCat.get(sl), cref = doc(db, "catalogo", "_cat-" + sl);
+      if (f) catOps.push((b) => b.set(cref, { tipo: "categoria", data: f.data, x: f.x, y: f.y, z: f.z, actualizado: serverTimestamp() }));
+      else catOps.push((b) => b.delete(cref));
+    }
     ops.push((b) => b.set(doc(db, "config", "web"), { ultimaSubida: serverTimestamp() }, { merge: true }));
     for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i, i + 400).forEach((f) => f(b)); await b.commit(); }
+    // Las fotos de categorías pesan más: de a 4 por envío.
+    for (let i = 0; i < catOps.length; i += 4) { const b = writeBatch(db); catOps.slice(i, i + 4).forEach((f) => f(b)); await b.commit(); }
     toast("Stock subido a la web");
   } catch (e) { toast("No se pudo subir a la web: " + (e.code || e.message)); }
   btn.disabled = false; drawSync();
