@@ -8,8 +8,8 @@ const WEB = "https://valelatidos.github.io/";
 const DEF = {
   portada: {
     etiqueta: "HECHO A MANO · EDICIÓN LIMITADA",
-    titulo: "Piezas textiles que acompañan tu cotidiano.",
-    texto: "Neceseres, cartucheras, bolsos y mochilas que Vale diseña y confecciona en Villa Ocampo, Santa Fe.",
+    titulo: "Diseñado y cosido a mano, pieza por pieza.",
+    texto: "Ilustraciones propias estampadas en lona de algodón, confeccionadas por Vale en Villa Ocampo, Santa Fe.",
     producto: "Porta cosméticos Ana",
     punto: { x: 61.75, y: 59 },
     foto: WEB + "img/hero-neceser-arcos.webp?v=4"
