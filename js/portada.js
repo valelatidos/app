@@ -52,7 +52,12 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
       for (const k of ["titulo", "detalle", "sello", "producto"]) if (typeof g[k] === "string") z[k] = g[k];
       z.ver = z.foto; z.version = g.foto || null;
     });
-    const traer = async (id, obj) => { const f = (await getDoc(doc(db, "fotos", id)).catch(() => null))?.data()?.data; if (f) obj.ver = f; };
+    const traer = async (id, obj) => {
+      const d0 = (await getDoc(doc(db, "fotos", id)).catch(() => null))?.data(); if (!d0?.data) return;
+      const n = Math.max(1, +d0.partes || 1), resto = [];
+      for (let i = 1; i < n; i++) resto.push(getDoc(doc(db, "fotos", `${id}-${i}`)).then((x) => x.data()?.data || "").catch(() => ""));
+      obj.ver = d0.data + (await Promise.all(resto)).join("");
+    };
     await Promise.all([
       s.portada.version ? traer("_web-hero", s.portada) : null,
       ...s.creaciones.piezas.map((z, i) => (z.version ? traer(`_web-p${i}`, z) : null))
@@ -86,7 +91,7 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
           <img src="${esc(P.ver)}" alt="Foto de la portada" draggable="false">
           ${P.producto ? `<span class="pw-punto" style="left:${P.punto.x}%;top:${P.punto.y}%"></span>` : ""}
         </div>
-        <div class="pw-fila"><button type="button" class="btn" data-foto="hero">Cambiar foto</button><span class="note">Horizontal, como la actual. ${P.producto ? "Tocá la foto en el lugar del producto: ahí se hace el zoom y se abre." : ""}</span></div>
+        <div class="pw-fila"><button type="button" class="btn" data-foto="hero">Cambiar foto</button><span class="note">Horizontal, como la actual. Se guarda en su resolución original (hasta 3200 px) para que se vea nítida. ${P.producto ? "Tocá la foto en el lugar del producto: ahí se hace el zoom y se abre." : ""}</span></div>
         ${campo("portada.etiqueta", "Texto chico de arriba", P.etiqueta, 60)}
         ${campo("portada.titulo", "Título", P.titulo, 90)}
         ${campo("portada.texto", "Texto", P.texto, 220, true)}
@@ -160,7 +165,7 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
     const f = e.target.files?.[0]; e.target.value = ""; if (!f || !st || !destino) return;
     try {
       const bmp = await leerImagen(f);
-      if (destino === "hero") { const d = aJpeg(bmp, 2000, 900000); st.portada.nueva = d; st.portada.ver = d; }
+      if (destino === "hero") { const d = aJpeg(bmp, 3200, 4000000); st.portada.nueva = d; st.portada.ver = d; }
       else { const z = st.creaciones.piezas[+destino.slice(1)], d = aJpeg(bmp, 1400, 700000); z.nueva = d; z.ver = d; }
       pintar();
     } catch (err) { toast(err.propio ? err.message : "No se pudo leer la foto. Probá con otra (JPG o PNG)."); }
@@ -175,7 +180,11 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
       $("pwAviso").hidden = false;
       for (const [n, [id, o]] of subir.entries()) {
         $("pwSave").textContent = `Subiendo foto ${n + 1} de ${subir.length}…`;
-        await setDoc(doc(db, "fotos", id), { data: o.nueva, actualizado: serverTimestamp() }); o.version = v;
+        // Firebase acepta hasta ~900 KB por documento: si la foto pesa más, va en partes (fotos/_web-hero, _web-hero-1, …).
+        const T = 850000, partes = [];
+        for (let k = 0; k < o.nueva.length; k += T) partes.push(o.nueva.slice(k, k + T));
+        for (let k = partes.length - 1; k >= 1; k--) await setDoc(doc(db, "fotos", `${id}-${k}`), { data: partes[k], actualizado: serverTimestamp() });
+        await setDoc(doc(db, "fotos", id), { data: partes[0], partes: partes.length, actualizado: serverTimestamp() }); o.version = v;
       }
       $("pwSave").textContent = "Guardando textos…";
       const t = (x) => String(x || "").trim();
