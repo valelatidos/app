@@ -424,3 +424,19 @@ tr.v td{background:var(--surface)}
 .ex-add{width:76px;height:76px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);display:grid;place-content:center;gap:2px;font:inherit;font-size:12px;cursor:pointer}
 .ex-add b{font-size:20px;line-height:1;font-weight:500}
 .ex-add:hover{border-color:currentColor;color:inherit}
+
+/* Portada de la web (editor) */
+.drawer.pw{max-width:720px}
+.pw-sec{display:flex;flex-direction:column;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--border)}
+.pw-sec:last-child{border-bottom:0}
+.pw-sec h3{margin:0;font-size:15px;font-weight:600}
+.pw-hero{position:relative;border-radius:8px;overflow:hidden;background:#f2f3f5;cursor:crosshair;line-height:0}
+.pw-hero img{width:100%;height:auto;display:block;user-select:none}
+.pw-punto{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;background:rgb(212 140 120/.85);box-shadow:0 0 0 2px rgb(15 23 42/.35);pointer-events:none}
+.pw-fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pw-sec .fld>.in+.in{margin-top:6px}
+.pw-pz{display:grid;grid-template-columns:180px 1fr;gap:14px;padding:12px;border:1px solid var(--border);border-radius:8px}
+.pw-pz-foto{display:flex;flex-direction:column;gap:8px}
+.pw-pz-foto img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:#f2f3f5}
+.pw-pz-datos{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media(max-width:560px){.pw-pz{grid-template-columns:1fr}}

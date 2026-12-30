@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=26">
+<link rel="stylesheet" href="css/app.css?v=27">
 </head>
 <body>
 
@@ -54,6 +54,7 @@
       <a href="#finanzas" data-r="finanzas"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Finanzas</a>
       <div class="subnav"><a href="#costos" data-r="costos">Costos y ganancias</a><a href="#stock" data-r="stock">Valor del stock</a><a href="#invertido" data-r="invertido">Valor invertido</a></div>
       <a href="#web" data-r="web"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12A8 8 0 0 1 18 6.7"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Sincronización web</a>
+      <a href="#portada" id="navPortada"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>Portada de la web</a>
     </div>
     <div class="me"><div class="av" id="meAv">V</div><div><b id="meName">—</b><small id="meMail"></small></div><button class="out" id="btnOut">Salir</button></div>
   </nav>
@@ -121,6 +122,15 @@
 </div>
 
 <!-- Editor de producto -->
+<!-- Portada de la web: textos y fotos de la portada y de Creaciones del Autor -->
+<div class="dov" id="pwOv">
+  <section class="drawer pw" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+    <div class="dh"><h2 id="pwTitle">Portada de la web</h2><button type="button" class="ib" id="pwClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="db" id="pwDb"></div>
+    <div class="df"><button type="button" class="btn" id="pwOrig" hidden>Volver a la original</button><span class="sp"></span><button type="button" class="btn" id="pwCancel">Cancelar</button><button type="button" class="btn pri" id="pwSave">Guardar en la web</button></div>
+    <input type="file" id="pwFile" accept="image/*,.heic,.heif" hidden>
+  </section>
+</div>
 <div class="dov" id="dov">
   <form class="drawer" id="pForm" role="dialog" aria-modal="true" aria-labelledby="pTitle" novalidate>
     <div class="dh"><h2 id="pTitle">Nuevo producto</h2><button type="button" class="ib" id="pClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -233,6 +243,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=33"></script>
+<script type="module" src="js/app.js?v=34"></script>
 </body>
 </html>

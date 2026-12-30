@@ -5,6 +5,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { crearGestion } from "./gestion.js?v=17";
+import { crearPortada } from "./portada.js?v=1";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -39,6 +40,7 @@ const S = { cat: "Todas", est: "all", closed: new Set() };
 let unsub = [];
 let usuario = { nombre: "", email: "" };
 const gestion = crearGestion({ porCodigo: (a, b) => porCodigo(a, b), recuadrosVenta: () => recuadrosVenta(), getRecPct: () => recPct, precioRec: (c) => precioRec(c), linkMay, db, getProductos: () => productos, getUsuario: () => usuario, esc, money, toast, thumb, lvl, okImg, aJpeg, leerImagen, subirWeb: () => subirWeb(), getUltimaSubida: () => ultimaSubida });
+crearPortada({ db, getProductos: () => productos, esc, toast, aJpeg, leerImagen });
 
 /* ---------- ingreso ---------- */
 $("btnLogin").onclick = async () => {
