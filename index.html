@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Vale Latidos">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=28">
+<link rel="stylesheet" href="css/app.css?v=29">
 </head>
 <body>
 
@@ -127,6 +127,7 @@
   <section class="drawer pw" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
     <div class="dh"><h2 id="pwTitle">Portada de la web</h2><button type="button" class="ib" id="pwClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="db" id="pwDb"></div>
+    <p class="pw-aviso" id="pwAviso" hidden>Guardando… no cierres ni recargues la app hasta que aparezca el aviso de “Listo”.</p>
     <div class="df"><button type="button" class="btn" id="pwOrig" hidden>Volver a la original</button><span class="sp"></span><button type="button" class="btn" id="pwCancel">Cancelar</button><button type="button" class="btn pri" id="pwSave">Guardar en la web</button></div>
     <input type="file" id="pwFile" accept="image/*,.heic,.heif" hidden>
   </section>
@@ -243,6 +244,6 @@
 <input type="file" id="compIn" accept="image/*,.heic,.heif" hidden>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=36"></script>
+<script type="module" src="js/app.js?v=37"></script>
 </body>
 </html>

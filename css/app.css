@@ -445,3 +445,4 @@ tr.v td{background:var(--surface)}
 .pw-orden li:first-child{border-top:0}
 .pw-fl{display:flex;gap:4px}
 .pw-fl .ib:disabled{opacity:.3;cursor:default}
+.pw-aviso{margin:0;padding:10px 20px;background:#fff7ed;border-top:1px solid #fed7aa;color:#9a3412;font-size:13px;font-weight:500}

@@ -171,8 +171,13 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
     guardando = true; $("pwSave").disabled = true; $("pwSave").textContent = "Guardando…";
     try {
       const v = Date.now(), P = st.portada, C = st.creaciones;
-      if (P.nueva) { await setDoc(doc(db, "fotos", "_web-hero"), { data: P.nueva, actualizado: serverTimestamp() }); P.version = v; }
-      for (const [i, z] of C.piezas.entries()) if (z.nueva) { await setDoc(doc(db, "fotos", `_web-p${i}`), { data: z.nueva, actualizado: serverTimestamp() }); z.version = v; }
+      const subir = [...(P.nueva ? [["_web-hero", P]] : []), ...C.piezas.map((z, i) => [`_web-p${i}`, z]).filter(([, z]) => z.nueva)];
+      $("pwAviso").hidden = false;
+      for (const [n, [id, o]] of subir.entries()) {
+        $("pwSave").textContent = `Subiendo foto ${n + 1} de ${subir.length}…`;
+        await setDoc(doc(db, "fotos", id), { data: o.nueva, actualizado: serverTimestamp() }); o.version = v;
+      }
+      $("pwSave").textContent = "Guardando textos…";
       const t = (x) => String(x || "").trim();
       await setDoc(doc(db, "catalogo", "_web"), {
         tipo: "web",
@@ -188,9 +193,10 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
     } catch (err) {
       console.error(err);
       toast(err?.code === "permission-denied" ? "Tu cuenta no tiene permiso para cambiar la web." : "No se pudo guardar. Revisá la conexión y probá de nuevo.");
-    } finally { guardando = false; $("pwSave").disabled = false; $("pwSave").textContent = "Guardar en la web"; }
+    } finally { guardando = false; $("pwSave").disabled = false; $("pwSave").textContent = "Guardar en la web"; $("pwAviso").hidden = true; }
   };
 
+  addEventListener("beforeunload", (e) => { if (guardando) { e.preventDefault(); e.returnValue = ""; } });
   $("pwOrig").onclick = async () => {
     if (!confirm("¿Volver a la portada original de la web? Se pierden los textos y fotos que cambiaste acá.")) return;
     try { await deleteDoc(doc(db, "catalogo", "_web")); toast("Listo: la web volvió a la portada original"); guardando = false; cerrar(); }
