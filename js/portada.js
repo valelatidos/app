@@ -28,6 +28,10 @@ const DEF = {
   }
 };
 const NOMBRE_PZ = ["Foto grande", "Foto chica de arriba", "Foto chica de abajo"];
+// Menú de la web (botón ☰): orden de las opciones y de las categorías de adentro.
+const MENU = [["inicio", "Inicio"], ["categorias", "Categorías"], ["creaciones", "Creaciones del Autor"], ["contacto", "Contacto"]];
+const CATS_WEB = ["Telas", "Individuales", "Medias", "Mantas", "Cuellitos", "Escarapelas", "Accesorios", "Lencería"];
+const normal = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const clon = (o) => JSON.parse(JSON.stringify(o));
 
 export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }) {
@@ -53,6 +57,12 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
       s.portada.version ? traer("_web-hero", s.portada) : null,
       ...s.creaciones.piezas.map((z, i) => (z.version ? traer(`_web-p${i}`, z) : null))
     ]);
+    const claves = MENU.map((m) => m[0]);
+    s.menu = [...(Array.isArray(d?.menu) ? d.menu.filter((k) => claves.includes(k)) : []), ...claves].filter((k, i, A) => A.indexOf(k) === i);
+    const enApp = [...new Set(getProductos().map((p) => String(p.categoria || "").trim()).filter(Boolean))];
+    const todas = [...CATS_WEB, ...enApp].filter((c, i, A) => A.findIndex((x) => normal(x) === normal(c)) === i);
+    const guard = Array.isArray(d?.menuCats) ? d.menuCats : [];
+    s.menuCats = [...guard.map((g) => todas.find((c) => normal(c) === normal(g))).filter(Boolean), ...todas].filter((c, i, A) => A.indexOf(c) === i);
     s.hayGuardado = !!d;
     return s;
   }
@@ -99,10 +109,18 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
               <div class="fld"><label for="pw-creaciones.piezas.${i}.producto">Producto que se abre al tocarla</label><select class="in" id="pw-creaciones.piezas.${i}.producto" data-k="creaciones.piezas.${i}.producto">${opciones(z.producto)}</select></div>
             </div>
           </div>`).join("")}
+      </section>
+      <section class="pw-sec">
+        <h3>Menú de la web</h3>
+        <p class="note">Es el menú que se abre con el botón ☰. Usá las flechas para subir o bajar cada opción.</p>
+        <ol class="pw-orden">${st.menu.map((k, i) => `<li><span>${MENU.find((m) => m[0] === k)[1]}</span>${flechas("menu", i, st.menu.length)}</li>`).join("")}</ol>
+        <span class="lbl">Orden de las categorías dentro del menú</span>
+        <ol class="pw-orden">${st.menuCats.map((c, i) => `<li><span>${esc(c)}</span>${flechas("menuCats", i, st.menuCats.length)}</li>`).join("")}</ol>
       </section>`;
     $("pwOrig").hidden = !st.hayGuardado;
   }
 
+  const flechas = (lista, i, n) => `<span class="pw-fl"><button type="button" class="ib" data-mover="${lista}|${i}|-1" aria-label="Subir"${i ? "" : " disabled"}><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" class="ib" data-mover="${lista}|${i}|1" aria-label="Bajar"${i < n - 1 ? "" : " disabled"}><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></span>`;
   const poner = (k, v) => { const ps = k.split("."); let o = st; while (ps.length > 1) o = o[ps.shift()]; o[ps[0]] = v; };
 
   async function abrir() {
@@ -121,6 +139,14 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
 
   let destino = null;
   $("pwDb").addEventListener("click", (e) => {
+    const mv = e.target.closest("[data-mover]");
+    if (mv) {
+      const [lista, i, d] = mv.dataset.mover.split("|"), L = st[lista], a = +i, b2 = a + +d;
+      if (b2 < 0 || b2 >= L.length) return;
+      [L[a], L[b2]] = [L[b2], L[a]]; pintar();
+      document.querySelector(`[data-mover="${lista}|${b2}|${d}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     const b = e.target.closest("[data-foto]");
     if (b) { destino = b.dataset.foto; $("pwFile").click(); return; }
     const h = e.target.closest("#pwHero");
@@ -155,6 +181,7 @@ export function crearPortada({ db, getProductos, esc, toast, aJpeg, leerImagen }
           etiqueta: t(C.etiqueta), titulo: t(C.titulo), lead: t(C.lead), texto: t(C.texto), puntos: C.puntos.map(t),
           piezas: C.piezas.map((z) => ({ titulo: t(z.titulo), detalle: t(z.detalle), sello: t(z.sello), producto: t(z.producto), foto: z.version || null }))
         },
+        menu: st.menu, menuCats: st.menuCats,
         actualizado: serverTimestamp()
       });
       guardando = false; toast("Listo: la portada se actualizó en la web"); cerrar();

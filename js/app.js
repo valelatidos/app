@@ -5,7 +5,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { crearGestion } from "./gestion.js?v=17";
-import { crearPortada } from "./portada.js?v=1";
+import { crearPortada } from "./portada.js?v=2";
 
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
