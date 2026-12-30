@@ -3,7 +3,7 @@
 // Se guarda en catalogo/_web (textos) y fotos/_web-hero, fotos/_web-p0..p2 (fotos). La web lo lee sola.
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 
-const WEB = "https://valelatidos.github.io/";
+const WEB = "https://valelatidos.com.ar/";
 // Lo que muestra la web si Vale no cambió nada (igual que js/config.js de la web).
 const DEF = {
   portada: {
